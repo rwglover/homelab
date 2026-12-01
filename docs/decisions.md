@@ -78,3 +78,10 @@
 **Build order:** ROOTCA01 → CA01 → Keycloak.
 **Why:** Free and self-hosted, uses the lab's AD and PKI instead of a separate user store, and mirrors enterprise SSO.
 **Trade-off:** One pfSense rule from the DMZ to DC01 on TCP 636 opens a hole in the DMZ's block on private ranges.
+
+  ## 010 – Offline root clock and time zone
+**Date:** 2026-11-30
+**Context:** CA01's certificate failed validation as "not yet valid." ROOTCA01 is offline and can't sync time, and Windows defaulted to Pacific while Proxmox presents the hardware clock in local Mountain time, so the root's clock ran one hour fast.
+**Decision:** Set every lab server to Mountain Standard Time. ROOTCA01's clock gets checked against a reference before every signing or CRL publication.
+**Also fixed:** ROOTCA01's CRL publication path had been set to the certificate naming pattern (%1_%3%4.crt), so the CRL overwrote the root certificate file. Corrected CRLPublicationURLs and CACertPublicationURLs, re-exported the root certificate, re-published it to AD, and re-signed CA01 (request 5).
+**Verified:** certutil -verify -urlfetch on CA01.crt shows the correct HTTP AIA and CDP URLs and passes the revocation check.
