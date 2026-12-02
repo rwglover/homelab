@@ -106,3 +106,14 @@
 - Firewall: WAN allows UDP 51820 to the WAN address, and the WireGuard interface allows 172.20.99.0/24 → 172.20.0.0/16.
 **Pending:** eero port forward of UDP 51820 to pfSense (10.0.0.29), which needs the eero owner's admin access. Until then, clients use endpoint 10.0.0.29:51820 at home.
 **Verified:** On home Wi-Fi, the tablet connected through the tunnel and loaded the Proxmox web interface (172.20.10.10:8006).
+
+## 013 – Certificate templates, autoenrollment and LDAPS
+**Date:** 2026-12-01
+**Context:** The two-tier PKI was issuing, but nothing in the domain was using it yet.
+**Decision:**
+- Published on CA01: Kerberos Authentication (DCs), Workstation Authentication (Domain Computers granted AutoEnrollment), Web Server (manual requests for web interfaces).
+- GPO "PKI - Certificate Autoenrollment" linked at the domain root (AEPolicy 7: enroll, renew, update).
+- pfSense: CLIENTS → CA01 allowed on TCP 135 and 49152–65535 (alias CA_RPC) for enrollment, in addition to TCP 80 for CRLs.
+**Why:** LDAPS is a prerequisite for Keycloak federation, and autoenrollment keeps machine certificates issued and renewed without manual work.
+**Issue found:** WIN11-CLIENT didn't enroll. Enrollment uses RPC to the CA, which the CLIENTS rules blocked; only HTTP had been allowed.
+**Verified:** DC01 and CA01 auto-enrolled. A TLS handshake to dc01.ad.rwglover.com:636 from CA01 validated the full chain over TLS 1.3. WIN11-CLIENT enrollment is pending a recheck.
