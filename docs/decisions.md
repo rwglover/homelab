@@ -95,3 +95,14 @@
 - Created t2-rglover (workstation admin) and rglover (standard user). T0 accounts are not used on workstations.
 **Why:** RDP to WIN11-CLIENT as t0-rglover was blocked by Protected Users (NTLM from a non-domain laptop). That's the intended outcome under tiering, so access goes through Tier 2 instead.
 **Verified:** certsvc is running on CA01, the delta CRL returns HTTP 200 over pki.ad.rwglover.com, and WIN11-CLIENT is joined to the domain.
+
+## 012 – WireGuard remote access
+**Date:** 2026-12-01
+**Context:** Admin access was limited to the house through per-device WAN rules and static routes, and that doesn't work for devices that can't add routes (Android tablet).
+**Decision:**
+- WireGuard on pfSense (tun_wg0, UDP 51820), with tunnel network 172.20.99.0/24 and one /32 per device (phone .2, tablet .3).
+- Split tunnel: clients route only 172.20.0.0/16 through the VPN and use DC01 (172.20.20.10) for DNS.
+- Dynamic DNS: rwglover-lab.duckdns.org, updated by pfSense through a custom DuckDNS URL. GoDaddy's API isn't available for this account.
+- Firewall: WAN allows UDP 51820 to the WAN address, and the WireGuard interface allows 172.20.99.0/24 → 172.20.0.0/16.
+**Pending:** eero port forward of UDP 51820 to pfSense (10.0.0.29), which needs the eero owner's admin access. Until then, clients use endpoint 10.0.0.29:51820 at home.
+**Verified:** On home Wi-Fi, the tablet connected through the tunnel and loaded the Proxmox web interface (172.20.10.10:8006).
