@@ -1,6 +1,6 @@
 # Network diagram
 
-> Addressing is "last known" from the build notes. Items marked **(unverified)** are inferred from the addressing pattern and still need to be checked against fw01's interface list.
+> Addressing is taken from the build notes and fw01's interface configuration.
 
 ## Logical topology
 
@@ -30,11 +30,11 @@ flowchart TB
         mgmt01["MGMT01<br/>Tier 0 admin VM<br/>(planned)"]
     end
 
-    subgraph v30["VLAN 30 CLIENTS: 172.20.30.0/24 (unverified)"]
+    subgraph v30["VLAN 30 CLIENTS: 172.20.30.0/24"]
         win11["WIN11-CLIENT<br/>domain-joined Windows 11"]
     end
 
-    subgraph v40["VLAN 40 DMZ: 172.20.40.0/24 (unverified)"]
+    subgraph v40["VLAN 40 DMZ: 172.20.40.0/24"]
         web01["WEB-01<br/>Debian + nginx + Keycloak<br/>(planned)"]
     end
 
@@ -62,8 +62,8 @@ DC01, CA01, ROOTCA01, MGMT01 and WEB-01 are VMs on pve01. WIN11-CLIENT and AGENT
 | Lab supernet | 172.20.0.0/16 | | Everything in the lab |
 | LAN / Management | 172.20.10.0/24 | 172.20.10.1 | Hypervisor, firewall GUI, jump host. DHCP pool .100 to .200, static mappings outside it |
 | VLAN 20 SERVERS | 172.20.20.0/24 | fw01 | Domain controller, CAs, management VM |
-| VLAN 30 CLIENTS | 172.20.30.0/24 **(unverified)** | | Domain workstations |
-| VLAN 40 DMZ | 172.20.40.0/24 **(unverified)** | | Internet-facing services |
+| VLAN 30 CLIENTS | 172.20.30.0/24 | 172.20.30.1 | Domain workstations |
+| VLAN 40 DMZ | 172.20.40.0/24 | 172.20.40.1 | Internet-facing services |
 | WireGuard tunnel | 172.20.99.0/24 | | Remote admin peers |
 | Reserved | 172.31.0.0/16 | | Future AWS VPC (site-to-site VPN) |
 
