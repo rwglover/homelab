@@ -20,7 +20,7 @@ flowchart TB
 
     subgraph mgmt["LAN / Management: 172.20.10.0/24"]
         pve01["pve01<br/>Proxmox VE 9<br/>172.20.10.10"]
-        agent01["AGENT01<br/>automation jump host<br/>(not domain-joined)"]
+        agent01["AGENT01<br/>automation jump host<br/>(not domain-joined, VM rebuild planned)"]
     end
 
     subgraph v20["VLAN 20 SERVERS: 172.20.20.0/24"]
@@ -31,7 +31,7 @@ flowchart TB
     end
 
     subgraph v30["VLAN 30 CLIENTS: 172.20.30.0/24"]
-        win11["WIN11-CLIENT<br/>domain-joined Windows 11"]
+        win11["RWGCMD01<br/>management workstation<br/>domain-joined Windows 11<br/>(moving to Management)"]
     end
 
     subgraph v40["VLAN 40 DMZ: 172.20.40.0/24"]
@@ -53,7 +53,7 @@ flowchart TB
     web01 -. "TCP 636 LDAPS only (planned)" .-> dc01
 ```
 
-DC01, CA01, ROOTCA01, MGMT01 and WEB-01 are VMs on pve01. WIN11-CLIENT and AGENT01 are physical machines. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
+DC01, CA01, ROOTCA01, MGMT01 and WEB-01 are VMs on pve01. RWGCMD01 (formerly WIN11-CLIENT) is a physical machine; AGENT01 is being rebuilt as a VM on pve01. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
 
 ## Address plan
 
