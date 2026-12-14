@@ -23,7 +23,7 @@ flowchart LR
 | **Active Directory** | Windows Server 2025 Core domain controller managed over SSH and PowerShell. Scripted OU structure, redirected default containers, delegated domain join with `MachineAccountQuota = 0`. |
 | **Tiered admin** | Separate Tier 0, 1 and 2 admin accounts per person, Tier 0 in Protected Users, no RSAT on workstations. |
 | **PKI** | Offline root CA and an enterprise issuing CA. Kerberos, Workstation and Web Server templates. GPO-driven autoenrollment. HTTP CRL/AIA. LDAPS verified with TLS 1.3. |
-| **Remote access** | WireGuard on pfSense with per-device peers and dynamic DNS. |
+| **Remote access** | WireGuard on pfSense with per-device peers and dynamic DNS. Tailscale on the management workstation for off-site Remote Desktop, since the upstream router can't forward ports. |
 | **Endpoint** | Domain-joined Windows 11 client that autoenrolled its machine certificate. |
 | **Automation host** | Non-domain-joined jump host with key-based SSH into scoped accounts, no Tier 0 credentials. |
 
@@ -44,8 +44,8 @@ flowchart LR
 | DC01 | Domain controller, DNS | Windows Server 2025 Core | Servers |
 | CA01 | Enterprise issuing CA | Windows Server 2025 | Servers |
 | ROOTCA01 | Offline root CA (powered off) | Windows Server 2025 | Servers |
-| WIN11-CLIENT | Domain workstation | Windows 11 Enterprise | Clients |
-| AGENT01 | Automation jump host | Windows 11 Pro | Management |
+| RWGCMD01 | Management workstation (formerly WIN11-CLIENT) | Windows 11 Enterprise | Clients, moving to Management |
+| AGENT01 | Automation jump host *(being rebuilt as a VM)* | TBD | Management |
 | MGMT01 | Tier 0 management VM *(planned)* | Windows Server 2025 | Servers |
 | WEB-01 | Web server and SSO *(planned)* | Debian, nginx, Keycloak | DMZ |
 
