@@ -31,7 +31,7 @@ flowchart TB
     end
 
     subgraph v30["VLAN 30 CLIENTS: 172.20.30.0/24"]
-        win11["RWGCMD01<br/>management workstation<br/>domain-joined Windows 11<br/>(moving to Management)"]
+        win11["RWGCMD01<br/>management workstation<br/>Windows 11, not domain-joined<br/>(moving to Management)"]
     end
 
     subgraph v40["VLAN 40 DMZ: 172.20.40.0/24"]

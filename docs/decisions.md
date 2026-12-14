@@ -122,9 +122,9 @@
 **Date:** 2026-12-13
 **Context:** WIN11-CLIENT, a physical Dell XPS, became the main machine for managing the lab. AGENT01 is moving from its laptop into a VM. Off-site access was still blocked because the upstream router can't forward UDP 51820.
 **Decision:**
-- Renamed WIN11-CLIENT to RWGCMD01. Its switch port moves from VLAN 30 to the Management LAN with a DHCP reservation.
+- Renamed WIN11-CLIENT to RWGCMD01. It stays a standalone (workgroup) machine, like AGENT01, and trusts the lab PKI by a one-time import of the CA chain (`certutil -ca.chain`). Its switch port moves from VLAN 30 to the Management LAN with a DHCP reservation.
 - Built with `scripts/Initialize-RWGCMD01.ps1`: admin tools via winget, SSH key and host aliases, Remote Desktop with NLA.
 - Tailscale on RWGCMD01 for off-site Remote Desktop. No subnet router or exit node. The RDP firewall rule only allows 100.64.0.0/10 (Tailscale) and 172.20.0.0/16 (lab).
 - RSAT stays off this workstation (opt-in `-IncludeRsat` switch only). Tier 0 tools go on MGMT01 [007].
-**Why:** Tailscale makes an outbound connection, so it works without any change to the upstream router. Limiting it to one workstation keeps a remote device from reaching the whole lab.
+**Why:** It manages pfSense and Proxmox, which don't need AD, and it is reachable from off-site, so it should cache no domain credentials. A domain test client can come back as a VM. Tailscale makes an outbound connection, so it works without any change to the upstream router. Limiting it to one workstation keeps a remote device from reaching the whole lab.
 **Verified:** Pending: first script run, Tailscale connection and VLAN move.
