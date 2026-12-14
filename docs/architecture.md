@@ -85,7 +85,7 @@ flowchart TB
 
 WireGuard runs on fw01 (UDP 51820, tunnel 172.20.99.0/24), with one peer per device and a rule allowing the tunnel to reach the lab supernet [012]. Dynamic DNS keeps a stable name for the endpoint.
 
-Status: works from inside the home network. Off-site use needs a UDP 51820 forward on the upstream router, which I don't control yet. Until then, a few devices on the home network reach the lab through temporary per-host WAN rules [006]. Each one needs three things to work (a WAN pass rule, a static route on the device, and a DNS resolver access-list entry), which is a good argument for retiring them in favour of WireGuard. If the upstream forward stays out of reach, the fallback is an outbound-only overlay (Tailscale subnet router on pfSense).
+Status: works from inside the home network. Off-site use needs a UDP 51820 forward on the upstream router, which I don't control yet. Until then, a few devices on the home network reach the lab through temporary per-host WAN rules [006]. Each one needs three things to work (a WAN pass rule, a static route on the device, and a DNS resolver access-list entry), which is a good argument for retiring them in favour of WireGuard. If the upstream forward stays out of reach, the fallback is an outbound-only overlay. Tailscale now runs on RWGCMD01 only (no subnet router or exit node), so a remote device reaches that one workstation over Remote Desktop and nothing else in the lab [014].
 
 ## Automation jump host (AGENT01)
 
