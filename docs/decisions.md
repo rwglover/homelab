@@ -128,3 +128,13 @@
 - RSAT stays off this workstation (opt-in `-IncludeRsat` switch only). Tier 0 tools go on MGMT01 [007].
 **Why:** Tailscale makes an outbound connection, so it works without any change to the upstream router. Limiting it to one workstation keeps a remote device from reaching the whole lab.
 **Verified:** Pending: first script run, Tailscale connection and VLAN move.
+
+## 015 – SSH key logon for Tier 0 (temporary)
+**Date:** 2026-12-14
+**Context:** Tier 0 work on DC01 and CA01 is done over SSH as t0-rglover, which meant typing the Domain Admin password for every session. The Tier 0 management VM (MGMT01) that should be the source of those sessions isn't built yet.
+**Decision:**
+- Installed the public half of RWGCMD01's passphrase-protected ed25519 key (created by `scripts/Initialize-RWGCMD01.ps1` [014]) in `%ProgramData%\ssh\administrators_authorized_keys` on DC01 and CA01. That's the file OpenSSH on Windows uses for members of the local Administrators group.
+- Added `dc01` and `ca01` aliases to RWGCMD01's SSH client config, logging in as t0-rglover.
+**Trade-off:** Until MGMT01 exists, RWGCMD01 is acting as a Tier 0 device, which the tier model [007] doesn't allow. It's a domain-joined workstation and reachable over Remote Desktop through Tailscale [014], so whoever controls it and knows the key's passphrase can reach Domain Admin. Because the key sits in the shared administrators file, it's accepted for any administrator account on those servers, not only t0-rglover. Key logons also don't use NTLM, so Protected Users may not restrict them the way it blocked RDP in [011]. The Tier 0 logon restrictions have to be tested against SSH key logons, not just interactive sign-ins.
+**Planned replacement:** Build MGMT01, generate a Tier 0 key there, then remove RWGCMD01's key from both servers' `administrators_authorized_keys`.
+**Verified:** `ssh -o BatchMode=yes` to DC01 and CA01 returned each server's hostname without a password prompt.
