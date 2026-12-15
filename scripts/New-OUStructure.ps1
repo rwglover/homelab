@@ -23,7 +23,7 @@ $OUs = @(
     'RWG/Admin', 'RWG/Admin/Tier0', 'RWG/Admin/Tier1', 'RWG/Admin/Tier2'
     'RWG/Users', 'RWG/Users/Staff', 'RWG/Users/Disabled'
     'RWG/Groups'
-    'RWG/Computers', 'RWG/Computers/Servers', 'RWG/Computers/Workstations'
+    'RWG/Computers', 'RWG/Computers/Servers', 'RWG/Computers/Workstations', 'RWG/Computers/Tier0'
     'RWG/Service Accounts'
 ) | Select-Object -Unique | Sort-Object { ($_ -split '/').Count }
 
