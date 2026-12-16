@@ -76,7 +76,8 @@ flowchart TB
 ```
 
 - **Two tiers** [010, 011]. The root CA lives on a VM that stays powered off. It is started only to sign the issuing CA's certificate or republish its CRL. The issuing CA is an enterprise CA joined to the domain.
-- **Revocation** is published over HTTP (CRL and AIA) on an internal name, so any client can check it.
+- **Revocation** is published over HTTP (CRL and AIA) on an internal name, so any client can check it. IIS on CA01 serves it from a `/CertEnroll` virtual directory that maps to `C:\PKI`, not the default `CertSrv\CertEnroll` folder, so files meant for download go in `C:\PKI`.
+- **Web UIs:** the pfSense and Proxmox web interfaces use Web Server certificates issued by CA01 (fw01.lab.rwglover.com and pve01.lab.rwglover.com), replacing their self-signed defaults, so browsers that trust the lab root show them as secure.
 - **Autoenrollment** [013] is driven by a domain-level GPO, and the Windows 11 client enrolled its Workstation certificate without any manual step.
 - **LDAPS** on DC01 uses a CA-issued certificate. Verified with a TLS 1.3 handshake from CA01.
 - **Known maintenance date:** the root CRL expires **29 May 2027**. The root has to be brought online and the CRL republished before then, or certificate validation fails lab-wide. A scheduled health check (`Test-PKIHealth.ps1`, planned) will warn at 60 and 30 days.
