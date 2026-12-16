@@ -1,0 +1,51 @@
+# What the portal checks. Not secret: addresses here are already in docs/.
+#
+# CRL file names follow AD CS defaults (<CA name>.crl, delta = <CA name>+.crl).
+# Confirm them on CA01 with:  dir C:\PKI   (PowerShell)
+# pki.ad.rwglover.com doesn't resolve from the Management LAN, so use CA01's IP.
+
+# Warning windows: "warn" turns the card amber, "crit" turns it red.
+
+[[crl]]
+name = "Root CA CRL"
+url = "http://172.20.20.11/CertEnroll/RWG%20Root%20CA.crl"
+warn_hours = 1440   # 60 days: bring ROOTCA01 online and republish
+crit_hours = 720    # 30 days
+
+[[crl]]
+name = "Issuing CA base CRL"
+url = "http://172.20.20.11/CertEnroll/RWG%20Issuing%20CA%2001.crl"
+warn_hours = 48     # published weekly
+crit_hours = 12
+
+[[crl]]
+name = "Issuing CA delta CRL"
+url = "http://172.20.20.11/CertEnroll/RWG%20Issuing%20CA%2001+.crl"
+warn_hours = 6      # published daily
+crit_hours = 1
+
+# TLS certificates. The portal only reads the expiry date; it sends nothing.
+
+[[cert]]
+name = "fw01 web UI"
+host = "172.20.10.1"
+port = 443
+server_name = "fw01.lab.rwglover.com"
+warn_days = 60
+crit_days = 14
+
+[[cert]]
+name = "pve01 web UI"
+host = "172.20.10.10"
+port = 8006
+server_name = "pve01.lab.rwglover.com"
+warn_days = 60
+crit_days = 14
+
+[[cert]]
+name = "DC01 LDAPS"
+host = "172.20.20.10"
+port = 636
+server_name = "dc01.ad.rwglover.com"
+warn_days = 30
+crit_days = 7

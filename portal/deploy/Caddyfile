@@ -1,0 +1,29 @@
+# /etc/caddy/Caddyfile on ops01 (Debian 13, caddy from the Debian repo).
+# TLS uses a CA01 "Web Server" certificate; there is no ACME because nothing
+# here is reachable from the internet.
+{
+	admin off
+	auto_https disable_redirects
+}
+
+ops01.lab.rwglover.com:443, 172.20.10.30:443 {
+	tls /etc/caddy/certs/ops01.crt /etc/caddy/certs/ops01.key
+
+	# Login. Holds one "basicauth { user hash }" block; see basic_auth.caddy.example.
+	# Swap this for oauth2-proxy + Keycloak once Keycloak exists (roadmap Phase 5).
+	import /etc/caddy/basic_auth.caddy
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		-Server
+	}
+
+	reverse_proxy 127.0.0.1:8000 {
+		# Display only: the app shows who is signed in but never trusts this for access.
+		header_up X-Portal-User {http.auth.user.id}
+	}
+}
