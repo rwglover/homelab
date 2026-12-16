@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false}'>
+  <title>Lab ops portal</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <header class="top">
+   <div class="top-inner">
+    <div>
+      <h1>Lab ops portal</h1>
+      <p class="muted">ops01 · Management LAN · read-only</p>
+    </div>
+    <div class="top-right">
+      {% if user %}<span class="pill">Signed in: {{ user }}</span>{% endif %}
+      <button type="button" hx-get="/partials/status" hx-target="#status" hx-swap="innerHTML">Refresh</button>
+    </div>
+   </div>
+  </header>
+  <main id="status" hx-get="/partials/status" hx-trigger="every 60s" hx-swap="innerHTML">
+    {% include "partials/status.html" %}
+  </main>
+</body>
+</html>
