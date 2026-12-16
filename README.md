@@ -63,6 +63,7 @@ docs/
   architecture.md      how it fits together and why
   network-diagram.md   topology, address plan, traffic policy
   decisions.md         numbered decision log
+  runbooks/            step-by-step procedures (backups and restore tests)
 scripts/               PowerShell used to build and run the lab
 portal/                lab ops portal (FastAPI + HTMX), tests and deploy files
 CLAUDE.md              rules for AI agents working in this repo
@@ -79,7 +80,7 @@ CLAUDE.md              rules for AI agents working in this repo
 - [x] Domain-joined Windows 11 client
 - [x] CA-issued certificates on the firewall and hypervisor web UIs
 - [x] Ops portal code with CI (deploy to ops01 next)
-- [ ] Scheduled backups with a tested restore
+- [ ] Scheduled backups with a tested restore ([runbook](docs/runbooks/proxmox-backup.md), decision 017)
 - [ ] Off-site DC02 on Vultr over an outbound WireGuard tunnel, with off-site AD backups [018]
 - [ ] Monitoring and alerting (SNMP, syslog, Grafana; DC health, VPN)
 - [ ] Security monitoring: Wazuh with a tier-aware containment responder [019]
