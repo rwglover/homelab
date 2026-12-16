@@ -101,7 +101,7 @@ A dedicated laptop runs automation against the lab, including an AI assistant th
 
 | Area | Current | Planned |
 |---|---|---|
-| Backups | Manual | Proxmox scheduled backups of DC01 and CA01 to a dedicated 1 TB drive, offline copy of ROOTCA01, tested restore |
+| Backups | Manual vzdump to the VM disk; runbook ready [017] | Nightly backups of DC01, CA01 and MGMT01 to a dedicated 1 TB drive, protected copies of ROOTCA01, monthly offline drive, quarterly DC01 restore test ([runbook](runbooks/proxmox-backup.md)) |
 | Monitoring | Ops portal written (`portal/`: CRL, certificate and Proxmox status), not deployed yet [016] | Zabbix or LibreNMS with Grafana. Alerts on DC health, CRL and certificate expiry, firewall, disk, WireGuard handshakes |
 | Config as code | PowerShell scripts in Git | VM templates (cloud-init, sysprep), Terraform with the Proxmox provider, Ansible, Pester and PSScriptAnalyzer in GitHub Actions |
 | Drift | None | Weekly `Get-ADDrift.ps1`: privileged group baseline, dcdiag summary, stale computers |
