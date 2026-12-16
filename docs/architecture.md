@@ -26,12 +26,12 @@ This document explains how the lab is put together and why. Each major choice ha
 | Remote access | WireGuard on pfSense; Tailscale on the management workstation only |
 | Ops portal | FastAPI + HTMX behind Caddy on ops01, read-only [016] |
 | Web (planned) | Debian, nginx, Keycloak federated to AD over LDAPS [009] |
-| Cloud site (planned) | Vultr: Debian gateway gw01 and DC02, reached by outbound WireGuard [017] |
-| Security monitoring (planned) | Wazuh all-in-one plus a small tier-aware responder [018] |
+| Cloud site (planned) | Vultr: Debian gateway gw01 and DC02, reached by outbound WireGuard [018] |
+| Security monitoring (planned) | Wazuh all-in-one plus a small tier-aware responder [019] |
 
 ## Firewall and segmentation
 
-The lab uses 172.20.0.0/16, carved into one /24 per zone (the third octet matches the VLAN ID). The planned Vultr site also sits inside it (tunnel 172.20.98.0/24, VPC 172.20.200.0/24), so it fits the existing routing. Its firewall rules are still opened one flow at a time, and admin VPN peers can't reach it [017]. 172.31.0.0/16 is held back for a future AWS VPC so the two never overlap. Diagram and address plan: [network-diagram.md](network-diagram.md).
+The lab uses 172.20.0.0/16, carved into one /24 per zone (the third octet matches the VLAN ID). The planned Vultr site also sits inside it (tunnel 172.20.98.0/24, VPC 172.20.200.0/24), so it fits the existing routing. Its firewall rules are still opened one flow at a time, and admin VPN peers can't reach it [018]. 172.31.0.0/16 is held back for a future AWS VPC so the two never overlap. Diagram and address plan: [network-diagram.md](network-diagram.md).
 
 | Zone | Contents | Policy |
 |---|---|---|
@@ -112,7 +112,7 @@ A dedicated laptop runs automation against the lab, including an AI assistant th
 
 ## Off-site domain controller (planned)
 
-DC01 is a single point of failure, and the hypervisor's own disk is no place for its only backup. The plan [017] adds a small cloud site on Vultr:
+DC01 is a single point of failure, and the hypervisor's own disk is no place for its only backup. The plan [018] adds a small cloud site on Vultr:
 
 ```mermaid
 flowchart LR
@@ -129,15 +129,15 @@ flowchart LR
 
 ## Security monitoring (planned)
 
-Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows hosts [018]. Wazuh sees Tier 0 hosts, so it is managed as Tier 0, and active response is off on Tier 0 agents. DMZ hosts are not enrolled, so the DMZ still reaches only DC01 on TCP 636. A small responder ("Sentinel") adds the part that is specific to this lab: containment that respects the tiers. Tier 0 hosts are observe-only. A suspect Tier 1 or 2 host can be isolated through a pfSense quarantine alias and a Proxmox token limited to those VMs' pool. It waits for the RAM upgrade and for backups with a tested restore.
+Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows hosts [019]. Wazuh sees Tier 0 hosts, so it is managed as Tier 0, and active response is off on Tier 0 agents. DMZ hosts are not enrolled, so the DMZ still reaches only DC01 on TCP 636. A small responder ("Sentinel") adds the part that is specific to this lab: containment that respects the tiers. Tier 0 hosts are observe-only. A suspect Tier 1 or 2 host can be isolated through a pfSense quarantine alias and a Proxmox token limited to those VMs' pool. It waits for the RAM upgrade and for backups with a tested restore.
 
 ## Operations
 
 | Area | Current | Planned |
 |---|---|---|
-| Backups | One-off vzdump of DC01 and CA01 to the hypervisor's own disk (not restore-tested) | Scheduled vzdump to a dedicated 1 TB drive, a second drive rotated offline, offline copy of ROOTCA01, a tested DC01 restore, and off-site system state on gw01 [017] |
+| Backups | One-off vzdump of DC01 and CA01 to the hypervisor's own disk (not restore-tested) | Scheduled vzdump to a dedicated 1 TB drive, a second drive rotated offline, offline copy of ROOTCA01, a tested DC01 restore, and off-site system state on gw01 [018] |
 | Monitoring | Ops portal written (`portal/`: CRL, certificate and Proxmox status), not deployed yet [016] | LibreNMS or Zabbix with Grafana, SNMP and syslog. Alerts on DC health, firewall, disk, WireGuard handshakes |
-| Security | Defender on Windows hosts | Wazuh with Sysmon, tier-aware containment [018] |
+| Security | Defender on Windows hosts | Wazuh with Sysmon, tier-aware containment [019] |
 | Config as code | PowerShell scripts in Git | VM templates (cloud-init, sysprep), Terraform with the Proxmox provider, Ansible, Pester and PSScriptAnalyzer in GitHub Actions |
 | Drift | None | Weekly `Get-ADDrift.ps1`: privileged group baseline, dcdiag summary, stale computers |
 
@@ -145,10 +145,10 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Single domain controller | AD and lab DNS go down with DC01 | Backups now; DC02 on Vultr next [017] |
+| Single domain controller | AD and lab DNS go down with DC01 | Backups now; DC02 on Vultr next [018] |
 | Root CRL expiry (May 2027) | Lab-wide certificate failures | Calendar reminder now, automated check planned |
 | Evaluation licenses | VMs stop working when they lapse | Expiry tracked; check with `slmgr /dlv` |
 | Upstream router not under my control | Blocks off-site VPN and public website | Overlay VPN fallback; documented dependency |
 | Single hypervisor, 24 GB RAM | No HA, limited headroom | Core editions, right-sized VMs, backups; 32 GB upgrade planned |
-| Backups on the same disk as the VMs | One disk failure loses VMs and backups together | Dedicated backup drive, offline copy, off-site copy [017] |
+| Backups on the same disk as the VMs | One disk failure loses VMs and backups together | Dedicated backup drive, offline copy, off-site copy [018] |
 | A domain controller in someone else's cloud | Tier 0 exposure outside the house | No public interface, MFA on the account, tunnel to the lab only, never restored from snapshot |

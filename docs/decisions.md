@@ -129,9 +129,6 @@
 **Why:** It manages pfSense and Proxmox, which don't need AD, and it is reachable from off-site, so it should cache no domain credentials. A domain test client can come back as a VM. Tailscale makes an outbound connection, so it works without any change to the upstream router. Limiting it to one workstation keeps a remote device from reaching the whole lab.
 **Verified:** 2026-12-15: on the Management LAN at 172.20.10.20 (static mapping; this also cleared an address clash at .25). CA chain imported, and the pfSense and Proxmox web interfaces load as secure with their CA01 certificates. Pending: first script run and Tailscale connection.
 
-## 015 – SSH key logon for Tier 0 (temporary)
-Recorded on its own branch and not merged yet. The number is held so later entries keep their order.
-
 ## 016 – Lab ops portal on the Management LAN
 **Date:** 2026-12-16
 **Context:** A plan drafted with another AI put a status dashboard in the DMZ, with rules from the DMZ to pve01 on TCP 8006 and to CA01. It also assumed Keycloak already existed.
@@ -143,7 +140,7 @@ Recorded on its own branch and not merged yet. The number is held so later entri
 **Why:** The DMZ is for internet-facing services and may reach DC01 on TCP 636 only [009]. An admin page that reads the hypervisor is internal, and on the Management LAN it needs no new firewall path into pve01.
 **Verified:** Unit tests only so far (`pytest` in `portal/`). Not deployed.
 
-## 017 – Off-site DC02 on Vultr (planned)
+## 018 – Off-site DC02 on Vultr (planned)
 **Date:** 2026-12-16
 **Context:** DC01 is the only domain controller, and its only backups sit on the same hypervisor. The upstream router accepts no inbound connections, so a cloud site has to be reached by a tunnel the lab starts itself. The earlier plan put a second DC in AWS; Vultr is cheaper for one small Windows VM.
 **Decision:**
@@ -161,7 +158,7 @@ Recorded on its own branch and not merged yet. The number is held so later entri
 **Why:** It removes the single-DC risk and gives an off-site copy of AD without any change to the upstream router. A Linux gateway keeps the cloud DC off the internet entirely.
 **Verified:** Not built. The VPC and gw01's cloud firewall group exist; gw01 is the next step.
 
-## 018 – Security monitoring: Wazuh plus a small responder (planned)
+## 019 – Security monitoring: Wazuh plus a small responder (planned)
 **Date:** 2026-12-16
 **Context:** The lab has no central view of security events, and ransomware on a workstation could reach file shares and backups. A fully custom agent and collector ("Sentinel") was specified first, and Wazuh was set aside because its indexer needs 8 GB of RAM.
 **Decision:**

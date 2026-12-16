@@ -80,9 +80,9 @@ CLAUDE.md              rules for AI agents working in this repo
 - [x] CA-issued certificates on the firewall and hypervisor web UIs
 - [x] Ops portal code with CI (deploy to ops01 next)
 - [ ] Scheduled backups with a tested restore
-- [ ] Off-site DC02 on Vultr over an outbound WireGuard tunnel, with off-site AD backups [017]
+- [ ] Off-site DC02 on Vultr over an outbound WireGuard tunnel, with off-site AD backups [018]
 - [ ] Monitoring and alerting (SNMP, syslog, Grafana; DC health, VPN)
-- [ ] Security monitoring: Wazuh with a tier-aware containment responder [018]
+- [ ] Security monitoring: Wazuh with a tier-aware containment responder [019]
 - [ ] Tier logon restrictions and the Tier 0 management VM
 - [ ] DMZ web server with Keycloak SSO federated to AD over LDAPS
 - [ ] Off-site WireGuard for admin devices

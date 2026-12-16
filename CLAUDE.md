@@ -32,7 +32,7 @@ Check `docs/network-diagram.md` if anything here looks out of date, and update b
 - One hypervisor (pve01, Proxmox VE 9, 24 GB RAM, moving to 32 GB). Every VM or container has to earn its memory.
 - The lab sits behind a residential router nobody here administers. There is no inbound access from the internet.
 - Keycloak does not exist yet. Don't write code that assumes it does.
-- gw01, DC02 and Wazuh do not exist yet either (decisions 017, 018). DC02 will be Tier 0, so rule 1 applies to it too.
+- gw01, DC02 and Wazuh do not exist yet either (decisions 018, 019). DC02 will be Tier 0, so rule 1 applies to it too.
 
 ## Rules for agents
 
