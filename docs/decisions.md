@@ -1,7 +1,7 @@
 # Decision Log
 ## 001 – Lab address space: 172.20.0.0/16
 **Date:** 2026-11-19
-**Context:** The home network (eero) uses 10.0.0.0/8, which covers every 10.x range.
+**Context:** The upstream home network uses the 10.0.0.0/8 private range, so no 10.x subnet is safe for the lab.
 **Decision:** All lab networks behind pfSense use 172.20.0.0/16, one /24 per VLAN.
 **Why:** Overlapping subnets on pfSense WAN and LAN break routing. 172.31.0.0/16 is avoided because it's the AWS default VPC range, reserved for a future site-to-site VPN.
 
@@ -38,12 +38,12 @@
 
 ## 006 – Wi-Fi admin access to the lab (temporary)
 **Date:** 2026-11-26
-**Context:** The admin laptop needs to reach the lab over home Wi-Fi (10.0.0.0/8), not only by Ethernet on the lab switch.
+**Context:** The admin laptop needs to reach the lab over home Wi-Fi, not only by Ethernet on the lab switch.
 **Decision:**
 - Removed the "Block private networks" rule on pfSense WAN.
-- Added a WAN pass rule: source 10.0.0.88 (admin laptop) → 172.20.0.0/16.
-- Added a persistent route on the laptop: 172.20.0.0/16 via 10.0.0.29 (pfSense WAN).
-- Reserved both addresses in the eero.
+- Added a WAN pass rule: source the admin laptop's reserved home address → 172.20.0.0/16.
+- Added a persistent route on the laptop: 172.20.0.0/16 via pfSense's WAN address.
+- Reserved both addresses on the upstream router.
 **Trade-off:** Only one host is allowed in, but access depends on a fixed IP and only works inside the house. The bogon block stays in place.
 **Planned replacement:** WireGuard VPN on pfSense for remote admin access from anywhere.
 **Verified:** Over Wi-Fi, pinged pfSense (172.20.10.1) and Proxmox (172.20.10.10), and loaded the Proxmox web interface.
@@ -62,8 +62,8 @@
 - pfSense renamed to fw01.lab.rwglover.com. It deliberately doesn't use the AD domain, so its resolver doesn't shadow ad.rwglover.com.
 - DNS Resolver Domain Override: ad.rwglover.com → 172.20.20.10 (DC01).
 - CLIENTS and SERVERS DHCP hand out DC01 as DNS and ad.rwglover.com as the domain suffix.
-- pfSense upstream DNS is 1.1.1.1 and 9.9.9.9, with the eero's DHCP-provided DNS override disabled.
-- Resolver access list allows the admin laptop (10.0.0.88/32) on Wi-Fi.
+- pfSense upstream DNS is 1.1.1.1 and 9.9.9.9, with the upstream router's DHCP-provided DNS override disabled.
+- Resolver access list allows the admin laptop's home address (/32) on Wi-Fi.
 **Why:** AD records stay authoritative on the DC, and lab DNS doesn't depend on the home router.
 **Verified:** From the Wi-Fi laptop, nslookup through 172.20.10.1 resolves dc01.ad.rwglover.com and fw01.lab.rwglover.com.
 
@@ -102,9 +102,9 @@
 **Decision:**
 - WireGuard on pfSense (tun_wg0, UDP 51820), with tunnel network 172.20.99.0/24 and one /32 per device (phone .2, tablet .3).
 - Split tunnel: clients route only 172.20.0.0/16 through the VPN and use DC01 (172.20.20.10) for DNS.
-- Dynamic DNS: rwglover-lab.duckdns.org, updated by pfSense through a custom DuckDNS URL. GoDaddy's API isn't available for this account.
+- Dynamic DNS: a DuckDNS name, updated by pfSense through a custom DuckDNS URL. The registrar's DNS API isn't available for this account.
 - Firewall: WAN allows UDP 51820 to the WAN address, and the WireGuard interface allows 172.20.99.0/24 → 172.20.0.0/16.
-**Pending:** eero port forward of UDP 51820 to pfSense (10.0.0.29), which needs the eero owner's admin access. Until then, clients use endpoint 10.0.0.29:51820 at home.
+**Pending:** a UDP 51820 port forward to pfSense on the upstream router, which needs its owner's admin access. Until then, clients use pfSense's WAN address as the endpoint at home.
 **Verified:** On home Wi-Fi, the tablet connected through the tunnel and loaded the Proxmox web interface (172.20.10.10:8006).
 
 ## 013 – Certificate templates, autoenrollment and LDAPS
@@ -153,6 +153,35 @@
 **Why:** A backup on the VM disk doesn't survive a disk failure, and an untested backup is a guess. The offline root changes only when powered on, so nightly copies would add nothing but more copies of its key. A restored DC on the live VLAN would clash with DC01, so the test copy never gets a network link.
 **Trade-off:** vzdump files on a directory store aren't encrypted, so the drives hold Tier 0 secrets (`ntds.dit`, CA keys) and are handled as Tier 0 hardware. Without the QEMU guest agent the backups are crash-consistent, not VSS-consistent.
 **Verified:** Pending: the drives aren't connected yet. A DC01 restore test can run now from the 2026-12-15 backup on `local`.
+
+## 018 – Off-site DC02 on Vultr (planned)
+**Date:** 2026-12-16
+**Context:** DC01 is the only domain controller, and its only backups sit on the same hypervisor. The upstream router accepts no inbound connections, so a cloud site has to be reached by a tunnel the lab starts itself. The earlier plan put a second DC in AWS; Vultr is cheaper for one small Windows VM.
+**Decision:**
+- A small Debian gateway, gw01, on Vultr: WireGuard endpoint and an append-only restic REST server on its own block storage volume.
+- fw01 starts a site-to-site WireGuard tunnel outbound to gw01 (tun_wg1, tunnel 172.20.98.0/24, persistent keepalive), so the site needs no inbound connection from the internet.
+- DC02 (Windows Server 2025 Core), a second writable DC for ad.rwglover.com, in the Vultr VPC lab-vpc (172.31.20.0/24) with no public interface. AD site VULTR, site link HOME-VULTR at cost 100 and 15-minute replication.
+- Off-site backups of AD are a separate decision [020]. A replica is not a backup, so both exist.
+- DC02 and gw01 are Tier 0 (gw01 holds AD backups and routes to DC02). The Vultr account uses MFA, and DC02 is never restored from a provider snapshot (USN rollback). It is rebuilt and re-promoted instead.
+- The VPC sits inside the 172.31.0.0/16 cloud reservation [001], so lab-wide rules for 172.20.0.0/16 don't reach DC02 by accident.
+- Firewall on tun_wg1, opened one flow at a time like the VLANs [004]:
+  - DC02 ↔ DC01: AD replication only (TCP/UDP 53, 88, 464; TCP 135, 389, 445, 636, 3268–3269; RPC on a fixed NTDS port rather than the whole dynamic range).
+  - DC01 → gw01: the restic REST port only.
+  - gw01's own address → lab: nothing.
+  - WireGuard admin peers (172.20.99.0/24) → 172.31.20.0/24: blocked. DC02 is administered from MGMT01.
+**Why:** It removes the single-DC risk and gives an off-site copy of AD without any change to the upstream router. A Linux gateway keeps the cloud DC off the internet entirely.
+**Verified:** Not built. gw01's cloud firewall group exists; lab-vpc is being recreated as 172.31.20.0/24, then gw01 is next.
+
+## 019 – Security monitoring: Wazuh plus a small responder (planned)
+**Date:** 2026-12-16
+**Context:** The lab has no central view of security events, and ransomware on a workstation could reach file shares and backups. A fully custom agent and collector ("Sentinel") was specified first, and Wazuh was set aside because its indexer needs 8 GB of RAM.
+**Decision:**
+- Wazuh all-in-one on one VM in SERVERS (Ubuntu 24.04, 4 vCPU, 8 GB RAM, about 60 GB on the main SSD, 30-day retention), after pve01 moves to 32 GB. It collects from Tier 0 hosts, so it is managed as Tier 0.
+- Sysmon and an audit policy GPO feed it from Windows hosts. New flows: agents → Wazuh on TCP 1514–1515, from SERVERS, CLIENTS and the Management LAN. DMZ hosts are not enrolled, because the DMZ may reach DC01 on TCP 636 only [009]; WEB-01 sends syslog another way or not at all until a separate decision.
+- Active response is disabled on Tier 0 agents (DC01, CA01, ROOTCA01, MGMT01, DC02); they are observe-only.
+- A small Sentinel responder handles containment, and it knows the tiers: Tier 0 hosts are never touched, and isolation only happens to Tier 1 and 2 hosts, through a pfSense quarantine alias and a Proxmox token scoped to their pool. Those credentials are set up by hand, held only by the responder, and never given to an AI agent.
+**Why:** Wazuh covers collection, rules and dashboards, so the custom code shrinks to the part that's specific to this lab. Keeping automated actions off Tier 0 means a bad rule can't take down AD or the PKI.
+**Verified:** Not built. Starts after scheduled backups with a tested restore.
 
 ## 020 – Off-site AD backups to gw01 in Vultr
 **Date:** 2026-12-16
