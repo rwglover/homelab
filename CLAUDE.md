@@ -21,6 +21,7 @@ Check `docs/network-diagram.md` if anything here looks out of date, and update b
 | VLAN 30 CLIENTS | 172.20.30.0/24 | Domain workstations (none right now) |
 | VLAN 40 DMZ | 172.20.40.0/24 | WEB-01 + Keycloak (planned, not built) |
 | WireGuard | 172.20.99.0/24 | Remote admin peers |
+| WireGuard to Vultr | 172.20.98.0/24 | fw01 .1, gw01 .2 (planned, decision 020) |
 | Reserved | 172.31.0.0/16 | Future cloud VPC |
 
 - The third octet matches the VLAN ID. Inter-VLAN traffic is denied by default and opened one flow at a time.
