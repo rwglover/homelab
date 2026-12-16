@@ -22,13 +22,15 @@ flowchart TB
         pve01["pve01<br/>Proxmox VE 9<br/>172.20.10.10"]
         agent01["AGENT01<br/>automation jump host<br/>(not domain-joined, VM rebuild planned)"]
         win11["RWGCMD01<br/>management workstation<br/>Windows 11, not domain-joined<br/>172.20.10.20"]
+        ops01["ops01<br/>ops portal, Debian LXC<br/>172.20.10.30 (planned)"]
     end
 
     subgraph v20["VLAN 20 SERVERS: 172.20.20.0/24"]
         dc01["DC01<br/>AD DS + DNS<br/>Server 2025 Core<br/>172.20.20.10"]
         ca01["CA01<br/>Enterprise issuing CA<br/>172.20.20.11"]
         rootca["ROOTCA01<br/>offline root CA<br/>(powered off)"]
-        mgmt01["MGMT01<br/>Tier 0 admin VM<br/>(planned)"]
+        mgmt01["MGMT01<br/>Tier 0 admin VM<br/>(being built)"]
+        wazuh["Wazuh<br/>security monitoring<br/>(planned)"]
     end
 
     subgraph v30["VLAN 30 CLIENTS: 172.20.30.0/24"]
@@ -43,28 +45,43 @@ flowchart TB
         peers["Remote admin peers<br/>phone .2, tablet .3, laptop .4"]
     end
 
+    subgraph cloud["Vultr (planned)"]
+        gw01["gw01<br/>Debian, WireGuard + restic<br/>tunnel 172.20.98.2"]
+        subgraph vpc["VPC 172.20.200.0/24"]
+            dc02["DC02<br/>AD DS + DNS<br/>no public interface"]
+        end
+        gw01 --- vpc
+    end
+
     sw --- mgmt
     sw --- v20
     sw --- v30
     sw --- v40
     peers -. "UDP 51820" .-> fw01
 
+    fw01 -. "WireGuard site-to-site, outbound from fw01<br/>tun_wg1 172.20.98.0/24 (planned)" .-> gw01
+
     win11 -. "TCP 80 CRL/AIA" .-> ca01
+    ops01 -. "TCP 80 CRLs (planned)" .-> ca01
+    ops01 -. "TCP 636 cert expiry check (planned)" .-> dc01
     web01 -. "TCP 636 LDAPS only (planned)" .-> dc01
+    dc01 <-. "AD replication only (planned)" .-> dc02
 ```
 
-DC01, CA01, ROOTCA01, MGMT01 and WEB-01 are VMs on pve01. RWGCMD01 (formerly WIN11-CLIENT) is a physical machine; AGENT01 is being rebuilt as a VM on pve01. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
+DC01, CA01, ROOTCA01, MGMT01, Wazuh and WEB-01 are VMs on pve01, and ops01 is an LXC container there. RWGCMD01 (formerly WIN11-CLIENT) is a physical machine; AGENT01 is being rebuilt as a VM on pve01. gw01 and DC02 run on Vultr; public addresses are left out of this repo. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
 
 ## Address plan
 
 | Network | Subnet | Gateway | Purpose |
 |---|---|---|---|
 | Lab supernet | 172.20.0.0/16 | | Everything in the lab |
-| LAN / Management | 172.20.10.0/24 | 172.20.10.1 | Hypervisor, firewall GUI, jump host. DHCP pool .100 to .200, static mappings outside it |
-| VLAN 20 SERVERS | 172.20.20.0/24 | fw01 | Domain controller, CAs, management VM |
+| LAN / Management | 172.20.10.0/24 | 172.20.10.1 | Hypervisor (.10), firewall GUI (.1), management workstation (.20), ops portal (.30, planned). DHCP pool .100 to .200, static mappings outside it |
+| VLAN 20 SERVERS | 172.20.20.0/24 | fw01 | Domain controller, CAs, management VM, Wazuh (planned) |
 | VLAN 30 CLIENTS | 172.20.30.0/24 | 172.20.30.1 | Domain workstations |
 | VLAN 40 DMZ | 172.20.40.0/24 | 172.20.40.1 | Internet-facing services |
 | WireGuard tunnel | 172.20.99.0/24 | | Remote admin peers |
+| Cloud tunnel | 172.20.98.0/24 | | fw01 (.1, tun_wg1) to gw01 (.2), planned |
+| Vultr VPC | 172.20.200.0/24 | | DC02 and gw01's private side, planned |
 | Reserved | 172.31.0.0/16 | | Future AWS VPC (site-to-site VPN) |
 
 ## Traffic policy (summary)
@@ -75,6 +92,11 @@ flowchart LR
     C -- "AD / DNS" --> DC["DC01"]
     D["DMZ"] -- "636 LDAPS only (planned)" --> DC
     W["WireGuard peers"] -- "any to 172.20.0.0/16" --> L["Lab"]
+    O["ops01"] -- "80 CRLs (planned)" --> CA
+    O -- "636 cert expiry check (planned)" --> DC
+    F["fw01"] -- "UDP 51820 outbound (planned)" --> G["gw01 / DC02"]
+    DC <-. "AD replication over the tunnel (planned)" .-> G
+    W -. "blocked" .-> G
     X["Any VLAN"] -. "anything else: blocked" .-> Y["Other VLANs"]
 ```
 

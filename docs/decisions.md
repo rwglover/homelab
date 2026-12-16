@@ -1,7 +1,7 @@
 # Decision Log
 ## 001 – Lab address space: 172.20.0.0/16
 **Date:** 2026-11-19
-**Context:** The home network (eero) uses 10.0.0.0/8, which covers every 10.x range.
+**Context:** The upstream home network uses the 10.0.0.0/8 private range, so no 10.x subnet is safe for the lab.
 **Decision:** All lab networks behind pfSense use 172.20.0.0/16, one /24 per VLAN.
 **Why:** Overlapping subnets on pfSense WAN and LAN break routing. 172.31.0.0/16 is avoided because it's the AWS default VPC range, reserved for a future site-to-site VPN.
 
@@ -38,12 +38,12 @@
 
 ## 006 – Wi-Fi admin access to the lab (temporary)
 **Date:** 2026-11-26
-**Context:** The admin laptop needs to reach the lab over home Wi-Fi (10.0.0.0/8), not only by Ethernet on the lab switch.
+**Context:** The admin laptop needs to reach the lab over home Wi-Fi, not only by Ethernet on the lab switch.
 **Decision:**
 - Removed the "Block private networks" rule on pfSense WAN.
-- Added a WAN pass rule: source 10.0.0.88 (admin laptop) → 172.20.0.0/16.
-- Added a persistent route on the laptop: 172.20.0.0/16 via 10.0.0.29 (pfSense WAN).
-- Reserved both addresses in the eero.
+- Added a WAN pass rule: source the admin laptop's reserved home address → 172.20.0.0/16.
+- Added a persistent route on the laptop: 172.20.0.0/16 via pfSense's WAN address.
+- Reserved both addresses on the upstream router.
 **Trade-off:** Only one host is allowed in, but access depends on a fixed IP and only works inside the house. The bogon block stays in place.
 **Planned replacement:** WireGuard VPN on pfSense for remote admin access from anywhere.
 **Verified:** Over Wi-Fi, pinged pfSense (172.20.10.1) and Proxmox (172.20.10.10), and loaded the Proxmox web interface.
@@ -62,8 +62,8 @@
 - pfSense renamed to fw01.lab.rwglover.com. It deliberately doesn't use the AD domain, so its resolver doesn't shadow ad.rwglover.com.
 - DNS Resolver Domain Override: ad.rwglover.com → 172.20.20.10 (DC01).
 - CLIENTS and SERVERS DHCP hand out DC01 as DNS and ad.rwglover.com as the domain suffix.
-- pfSense upstream DNS is 1.1.1.1 and 9.9.9.9, with the eero's DHCP-provided DNS override disabled.
-- Resolver access list allows the admin laptop (10.0.0.88/32) on Wi-Fi.
+- pfSense upstream DNS is 1.1.1.1 and 9.9.9.9, with the upstream router's DHCP-provided DNS override disabled.
+- Resolver access list allows the admin laptop's home address (/32) on Wi-Fi.
 **Why:** AD records stay authoritative on the DC, and lab DNS doesn't depend on the home router.
 **Verified:** From the Wi-Fi laptop, nslookup through 172.20.10.1 resolves dc01.ad.rwglover.com and fw01.lab.rwglover.com.
 
@@ -102,9 +102,9 @@
 **Decision:**
 - WireGuard on pfSense (tun_wg0, UDP 51820), with tunnel network 172.20.99.0/24 and one /32 per device (phone .2, tablet .3).
 - Split tunnel: clients route only 172.20.0.0/16 through the VPN and use DC01 (172.20.20.10) for DNS.
-- Dynamic DNS: rwglover-lab.duckdns.org, updated by pfSense through a custom DuckDNS URL. GoDaddy's API isn't available for this account.
+- Dynamic DNS: a DuckDNS name, updated by pfSense through a custom DuckDNS URL. The registrar's DNS API isn't available for this account.
 - Firewall: WAN allows UDP 51820 to the WAN address, and the WireGuard interface allows 172.20.99.0/24 → 172.20.0.0/16.
-**Pending:** eero port forward of UDP 51820 to pfSense (10.0.0.29), which needs the eero owner's admin access. Until then, clients use endpoint 10.0.0.29:51820 at home.
+**Pending:** a UDP 51820 port forward to pfSense on the upstream router, which needs its owner's admin access. Until then, clients use pfSense's WAN address as the endpoint at home.
 **Verified:** On home Wi-Fi, the tablet connected through the tunnel and loaded the Proxmox web interface (172.20.10.10:8006).
 
 ## 013 – Certificate templates, autoenrollment and LDAPS
@@ -129,6 +129,9 @@
 **Why:** It manages pfSense and Proxmox, which don't need AD, and it is reachable from off-site, so it should cache no domain credentials. A domain test client can come back as a VM. Tailscale makes an outbound connection, so it works without any change to the upstream router. Limiting it to one workstation keeps a remote device from reaching the whole lab.
 **Verified:** 2026-12-15: on the Management LAN at 172.20.10.20 (static mapping; this also cleared an address clash at .25). CA chain imported, and the pfSense and Proxmox web interfaces load as secure with their CA01 certificates. Pending: first script run and Tailscale connection.
 
+## 015 – SSH key logon for Tier 0 (temporary)
+Recorded on its own branch and not merged yet. The number is held so later entries keep their order.
+
 ## 016 – Lab ops portal on the Management LAN
 **Date:** 2026-12-16
 **Context:** A plan drafted with another AI put a status dashboard in the DMZ, with rules from the DMZ to pve01 on TCP 8006 and to CA01. It also assumed Keycloak already existed.
@@ -140,3 +143,31 @@
 **Why:** The DMZ is for internet-facing services and may reach DC01 on TCP 636 only [009]. An admin page that reads the hypervisor is internal, and on the Management LAN it needs no new firewall path into pve01.
 **Verified:** Unit tests only so far (`pytest` in `portal/`). Not deployed.
 
+## 017 – Off-site DC02 on Vultr (planned)
+**Date:** 2026-12-16
+**Context:** DC01 is the only domain controller, and its only backups sit on the same hypervisor. The upstream router accepts no inbound connections, so a cloud site has to be reached by a tunnel the lab starts itself. The earlier plan put a second DC in AWS; Vultr is cheaper for one small Windows VM.
+**Decision:**
+- A small Debian gateway, gw01, on Vultr: WireGuard endpoint and an append-only restic REST server on its own block storage volume.
+- fw01 starts a site-to-site WireGuard tunnel outbound to gw01 (tun_wg1, tunnel 172.20.98.0/24, persistent keepalive), so the site needs no inbound connection from the internet.
+- DC02 (Windows Server 2025 Core), a second writable DC for ad.rwglover.com, in a Vultr VPC (172.20.200.0/24) with no public interface. AD site VULTR, site link HOME-VULTR at cost 100 and 15-minute replication.
+- Backups: Windows Server Backup system state from DC01, and restic copies of it to gw01. A replica is not a backup, so both exist. restic encrypts on DC01 before upload; the repository password and REST credentials are never stored on gw01.
+- DC02 and gw01 are Tier 0 (gw01 holds AD backups and routes to DC02). The Vultr account uses MFA, and DC02 is never restored from a provider snapshot (USN rollback). It is rebuilt and re-promoted instead.
+- The cloud networks are carved from 172.20.0.0/16 so they fit the existing lab routing. 172.31.0.0/16 stays reserved for AWS [001].
+- Firewall on tun_wg1, opened one flow at a time like the VLANs [004]:
+  - DC02 ↔ DC01: AD replication only (TCP/UDP 53, 88, 464; TCP 135, 389, 445, 636, 3268–3269; RPC on a fixed NTDS port rather than the whole dynamic range).
+  - DC01 → gw01: the restic REST port only.
+  - gw01's own address → lab: nothing.
+  - WireGuard admin peers (172.20.99.0/24) → 172.20.200.0/24: blocked. DC02 is administered from MGMT01.
+**Why:** It removes the single-DC risk and gives an off-site copy of AD without any change to the upstream router. A Linux gateway keeps the cloud DC off the internet entirely.
+**Verified:** Not built. The VPC and gw01's cloud firewall group exist; gw01 is the next step.
+
+## 018 – Security monitoring: Wazuh plus a small responder (planned)
+**Date:** 2026-12-16
+**Context:** The lab has no central view of security events, and ransomware on a workstation could reach file shares and backups. A fully custom agent and collector ("Sentinel") was specified first, and Wazuh was set aside because its indexer needs 8 GB of RAM.
+**Decision:**
+- Wazuh all-in-one on one VM in SERVERS (Ubuntu 24.04, 4 vCPU, 8 GB RAM, about 60 GB on the main SSD, 30-day retention), after pve01 moves to 32 GB. It collects from Tier 0 hosts, so it is managed as Tier 0.
+- Sysmon and an audit policy GPO feed it from Windows hosts. New flows: agents → Wazuh on TCP 1514–1515, from SERVERS, CLIENTS and the Management LAN. DMZ hosts are not enrolled, because the DMZ may reach DC01 on TCP 636 only [009]; WEB-01 sends syslog another way or not at all until a separate decision.
+- Active response is disabled on Tier 0 agents (DC01, CA01, ROOTCA01, MGMT01, DC02); they are observe-only.
+- A small Sentinel responder handles containment, and it knows the tiers: Tier 0 hosts are never touched, and isolation only happens to Tier 1 and 2 hosts, through a pfSense quarantine alias and a Proxmox token scoped to their pool. Those credentials are set up by hand, held only by the responder, and never given to an AI agent.
+**Why:** Wazuh covers collection, rules and dashboards, so the custom code shrinks to the part that's specific to this lab. Keeping automated actions off Tier 0 means a bad rule can't take down AD or the PKI.
+**Verified:** Not built. Starts after scheduled backups with a tested restore.
