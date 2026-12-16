@@ -128,3 +128,15 @@
 - RSAT stays off this workstation (opt-in `-IncludeRsat` switch only). Tier 0 tools go on MGMT01 [007].
 **Why:** It manages pfSense and Proxmox, which don't need AD, and it is reachable from off-site, so it should cache no domain credentials. A domain test client can come back as a VM. Tailscale makes an outbound connection, so it works without any change to the upstream router. Limiting it to one workstation keeps a remote device from reaching the whole lab.
 **Verified:** 2026-12-15: on the Management LAN at 172.20.10.20 (static mapping; this also cleared an address clash at .25). CA chain imported, and the pfSense and Proxmox web interfaces load as secure with their CA01 certificates. Pending: first script run and Tailscale connection.
+
+## 016 – Lab ops portal on the Management LAN
+**Date:** 2026-12-16
+**Context:** A plan drafted with another AI put a status dashboard in the DMZ, with rules from the DMZ to pve01 on TCP 8006 and to CA01. It also assumed Keycloak already existed.
+**Decision:**
+- The portal (`portal/`) runs on ops01, a small Debian LXC on the Management LAN (172.20.10.30), not in the DMZ.
+- It is read-only: a Proxmox API token with PVEAuditor, CRLs over HTTP from CA01, and certificate expiry read from TLS handshakes.
+- Caddy terminates TLS with a CA01 Web Server certificate and requires basic auth. The app listens on 127.0.0.1 only. oauth2-proxy with Keycloak replaces basic auth once Keycloak is built.
+- It tracks the root CRL (expires 29 May 2027) as well as the issuing CA's base and delta CRLs.
+**Why:** The DMZ is for internet-facing services and may reach DC01 on TCP 636 only [009]. An admin page that reads the hypervisor is internal, and on the Management LAN it needs no new firewall path into pve01.
+**Verified:** Unit tests only so far (`pytest` in `portal/`). Not deployed.
+

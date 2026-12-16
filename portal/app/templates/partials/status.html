@@ -1,0 +1,98 @@
+{% macro badge(state) -%}
+<span class="badge {{ state }}">{{ {"ok": "OK", "warn": "Check", "crit": "Act now", "error": "Error"}[state] }}</span>
+{%- endmacro %}
+{% macro when(dt) -%}{{ dt.strftime("%Y-%m-%d %H:%M UTC") if dt else "n/a" }}{%- endmacro %}
+
+<p class="summary">Overall {{ badge(overall) }} <span class="muted">checked {{ when(checked_at) }}</span></p>
+
+<section class="card">
+  <h2>Certificate revocation lists</h2>
+  <table>
+    <thead><tr><th>CRL</th><th>State</th><th>Time left</th><th>Next update</th><th>Revoked</th></tr></thead>
+    <tbody>
+    {% for c in crls %}
+      <tr>
+        <td>{{ c.name }}{% if c.is_delta %} <span class="muted">(delta)</span>{% endif %}</td>
+        <td>{{ badge(c.state) }}</td>
+        {% if c.state == "error" %}
+        <td colspan="3" class="err">{{ c.error }}</td>
+        {% else %}
+        <td class="num">{% if c.hours_left is not none and c.hours_left >= 48 %}{{ (c.hours_left / 24) | round(1) }} days{% else %}{{ c.hours_left }} h{% endif %}</td>
+        <td class="num">{{ when(c.next_update) }}</td>
+        <td class="num">{{ c.revoked_count }}</td>
+        {% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">No CRLs configured.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>TLS certificates</h2>
+  <table>
+    <thead><tr><th>Service</th><th>State</th><th>Days left</th><th>Expires</th><th>Issuer</th></tr></thead>
+    <tbody>
+    {% for c in certs %}
+      <tr>
+        <td>{{ c.name }} <span class="muted">{{ c.endpoint }}</span></td>
+        <td>{{ badge(c.state) }}</td>
+        {% if c.state == "error" %}
+        <td colspan="3" class="err">{{ c.error }}</td>
+        {% else %}
+        <td class="num">{{ c.days_left }}</td>
+        <td class="num">{{ when(c.not_after) }}</td>
+        <td class="muted small">{{ c.issuer }}</td>
+        {% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">No certificates configured.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Proxmox · {{ pve.node }} {{ badge(pve.state) }}</h2>
+  {% if not pve.configured %}
+    <p class="muted">Not configured yet: set PVE_TOKEN_ID and PVE_TOKEN_SECRET (read-only PVEAuditor token).</p>
+  {% elif not pve.online %}
+    <p class="err">{{ pve.error }}</p>
+  {% else %}
+    <div class="stats">
+      <div><span class="muted">CPU</span> <strong>{{ pve.cpu_pct }}%</strong>
+        <meter min="0" max="100" value="{{ pve.cpu_pct }}"></meter></div>
+      <div><span class="muted">Memory</span> <strong>{{ pve.mem_used_gib }} / {{ pve.mem_total_gib }} GiB</strong>
+        <meter min="0" max="{{ pve.mem_total_gib }}" high="{{ pve.mem_total_gib * 0.85 }}" value="{{ pve.mem_used_gib }}"></meter></div>
+      <div><span class="muted">Uptime</span> <strong>{{ pve.uptime_hours }} h</strong></div>
+      <div><span class="muted">Guests running</span> <strong>{{ pve.guests_running }} / {{ pve.guests | length }}</strong></div>
+    </div>
+    <h3>Storage</h3>
+    <table>
+      <thead><tr><th>Storage</th><th>Type</th><th>Used</th><th></th></tr></thead>
+      <tbody>
+      {% for s in pve.storage %}
+        <tr>
+          <td>{{ s.name }}</td><td class="muted">{{ s.type }}</td>
+          <td class="num">{{ s.used_gib }} / {{ s.total_gib }} GiB ({{ s.used_pct }}%)</td>
+          <td class="num"><meter min="0" max="100" low="80" high="90" optimum="0" value="{{ s.used_pct }}"></meter> {{ badge(s.state) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <h3>Last backup</h3>
+    {% if pve.last_backup %}
+      <p>{{ badge("ok" if pve.last_backup.ok else ("crit" if pve.last_backup.ok is false else "warn")) }}
+        {{ pve.last_backup.status }} · finished {{ when(pve.last_backup.finished) }}</p>
+    {% else %}
+      <p>{{ badge("warn") }} No backup jobs found.</p>
+    {% endif %}
+    <h3>Guests</h3>
+    <ul class="guests">
+      {% for g in pve.guests %}
+        <li><span class="dot {{ 'on' if g.running else 'off' }}"></span>{{ g.vmid }} {{ g.name }} <span class="muted">{{ g.kind }}</span></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
