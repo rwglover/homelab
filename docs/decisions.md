@@ -140,7 +140,6 @@
 **Why:** The DMZ is for internet-facing services and may reach DC01 on TCP 636 only [009]. An admin page that reads the hypervisor is internal, and on the Management LAN it needs no new firewall path into pve01.
 **Verified:** Unit tests only so far (`pytest` in `portal/`). Not deployed.
 
-
 ## 017 – Proxmox backups and restore testing
 **Date:** 2026-12-16
 **Context:** Every VM lives on pve01's one disk. The only backup is a manual vzdump of DC01 and CA01 to `local` (2026-12-15), on that same disk and never restored. Four spare 1 TB 2.5" SATA drives are waiting for a USB dock or NAS.
@@ -154,3 +153,15 @@
 **Why:** A backup on the VM disk doesn't survive a disk failure, and an untested backup is a guess. The offline root changes only when powered on, so nightly copies would add nothing but more copies of its key. A restored DC on the live VLAN would clash with DC01, so the test copy never gets a network link.
 **Trade-off:** vzdump files on a directory store aren't encrypted, so the drives hold Tier 0 secrets (`ntds.dit`, CA keys) and are handled as Tier 0 hardware. Without the QEMU guest agent the backups are crash-consistent, not VSS-consistent.
 **Verified:** Pending: the drives aren't connected yet. A DC01 restore test can run now from the 2026-12-15 backup on `local`.
+
+## 020 – Off-site AD backups to gw01 in Vultr
+**Date:** 2026-12-16
+**Context:** DC01 is the only domain controller, and the only copy of AD lives on pve01. A second DC (DC02) is planned in Vultr, but a second DC isn't a backup: a bad delete or ransomware replicates to it within minutes.
+**Decision:**
+- gw01, a small Debian VPS in Vultr, ends a WireGuard tunnel that fw01 starts (172.20.98.0/24: fw01 .1, gw01 .2). fw01 dials out because the upstream router has no port forwards.
+- DC01 writes a nightly system-state backup with wbadmin to a second local disk (E:), keeping 7 versions. `scripts/Backup-SystemStateOffsite.ps1` then sends it with restic to rest-server on gw01 (daily 03:30, after the 02:00 vzdump job in [017]), which listens on the tunnel address only and runs `--append-only --private-repos`. `scripts/Install-OffsiteBackup.ps1` sets this up on DC01 (dry run by default).
+- restic encrypts before upload. The repository password lives on DC01 (SYSTEM and Administrators only) and in the password manager, never on gw01. Pruning runs on gw01 with the password typed by hand (`cloud/gw01/README.md`).
+- gw01 and the backups are Tier 0: they hold a copy of the AD database.
+- The Vultr VPC (lab-vpc) is 172.31.20.0/24, inside the 172.31.0.0/16 cloud reservation, so lab-wide rules for 172.20.0.0/16 don't reach DC02 by accident. Every path to it is opened one rule at a time.
+**Why:** Append-only means a compromised DC01 can add backups but not delete them. Encrypting on DC01 means a compromised gw01 or Vultr account can't read them. Pinned, SHA-256-checked releases keep the tools reproducible.
+**Verified:** Not deployed. Tested in a sandbox with restic 0.20.0 and rest-server 0.15.0: init, backup and a 5% data check succeed, `forget --prune` is refused by the append-only server, a wrong repository password returns exit 12, and another user's path is refused.
