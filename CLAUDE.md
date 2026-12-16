@@ -21,9 +21,8 @@ Check `docs/network-diagram.md` if anything here looks out of date, and update b
 | VLAN 30 CLIENTS | 172.20.30.0/24 | Domain workstations (none right now) |
 | VLAN 40 DMZ | 172.20.40.0/24 | WEB-01 + Keycloak (planned, not built) |
 | WireGuard | 172.20.99.0/24 | Remote admin peers |
-| Cloud tunnel (planned) | 172.20.98.0/24 | fw01 tun_wg1 (.1) to gw01 on Vultr (.2), started outbound from fw01 |
-| Vultr VPC (planned) | 172.20.200.0/24 | DC02 (no public interface), gw01's private side |
-| Reserved | 172.31.0.0/16 | Future AWS VPC |
+| Cloud tunnel (planned) | 172.20.98.0/24 | fw01 tun_wg1 (.1) to gw01 on Vultr (.2), started outbound from fw01 (decisions 018, 020) |
+| Reserved | 172.31.0.0/16 | Cloud. Vultr lab-vpc = 172.31.20.0/24 (DC02 with no public interface, gw01's private side; planned, decisions 018, 020) |
 
 - For VLANs, the third octet matches the VLAN ID. Inter-VLAN traffic is denied by default and opened one flow at a time.
 - Names: AD domain `ad.rwglover.com` (DC01 is DNS for it). Firewall and hypervisor live outside AD on purpose: `fw01.lab.rwglover.com`, `pve01.lab.rwglover.com`.

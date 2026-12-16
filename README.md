@@ -65,6 +65,7 @@ docs/
   decisions.md         numbered decision log
   runbooks/            step-by-step procedures (backups and restore tests)
 scripts/               PowerShell used to build and run the lab
+cloud/gw01/            Vultr gateway config: WireGuard, nftables, append-only restic server
 portal/                lab ops portal (FastAPI + HTMX), tests and deploy files
 CLAUDE.md              rules for AI agents working in this repo
 .claude/agents/        read-only security and quality reviewer
@@ -81,7 +82,7 @@ CLAUDE.md              rules for AI agents working in this repo
 - [x] CA-issued certificates on the firewall and hypervisor web UIs
 - [x] Ops portal code with CI (deploy to ops01 next)
 - [ ] Scheduled backups with a tested restore ([runbook](docs/runbooks/proxmox-backup.md), decision 017)
-- [ ] Off-site DC02 on Vultr over an outbound WireGuard tunnel, with off-site AD backups [018]
+- [ ] Off-site DC02 on Vultr over an outbound WireGuard tunnel, with off-site AD backups [018, 020]
 - [ ] Monitoring and alerting (SNMP, syslog, Grafana; DC health, VPN)
 - [ ] Security monitoring: Wazuh with a tier-aware containment responder [019]
 - [ ] Tier logon restrictions and the Tier 0 management VM

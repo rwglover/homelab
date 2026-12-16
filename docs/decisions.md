@@ -160,17 +160,17 @@
 **Decision:**
 - A small Debian gateway, gw01, on Vultr: WireGuard endpoint and an append-only restic REST server on its own block storage volume.
 - fw01 starts a site-to-site WireGuard tunnel outbound to gw01 (tun_wg1, tunnel 172.20.98.0/24, persistent keepalive), so the site needs no inbound connection from the internet.
-- DC02 (Windows Server 2025 Core), a second writable DC for ad.rwglover.com, in a Vultr VPC (172.20.200.0/24) with no public interface. AD site VULTR, site link HOME-VULTR at cost 100 and 15-minute replication.
-- Backups: Windows Server Backup system state from DC01, and restic copies of it to gw01. A replica is not a backup, so both exist. restic encrypts on DC01 before upload; the repository password and REST credentials are never stored on gw01.
+- DC02 (Windows Server 2025 Core), a second writable DC for ad.rwglover.com, in the Vultr VPC lab-vpc (172.31.20.0/24) with no public interface. AD site VULTR, site link HOME-VULTR at cost 100 and 15-minute replication.
+- Off-site backups of AD are a separate decision [020]. A replica is not a backup, so both exist.
 - DC02 and gw01 are Tier 0 (gw01 holds AD backups and routes to DC02). The Vultr account uses MFA, and DC02 is never restored from a provider snapshot (USN rollback). It is rebuilt and re-promoted instead.
-- The cloud networks are carved from 172.20.0.0/16 so they fit the existing lab routing. 172.31.0.0/16 stays reserved for AWS [001].
+- The VPC sits inside the 172.31.0.0/16 cloud reservation [001], so lab-wide rules for 172.20.0.0/16 don't reach DC02 by accident.
 - Firewall on tun_wg1, opened one flow at a time like the VLANs [004]:
   - DC02 ↔ DC01: AD replication only (TCP/UDP 53, 88, 464; TCP 135, 389, 445, 636, 3268–3269; RPC on a fixed NTDS port rather than the whole dynamic range).
   - DC01 → gw01: the restic REST port only.
   - gw01's own address → lab: nothing.
-  - WireGuard admin peers (172.20.99.0/24) → 172.20.200.0/24: blocked. DC02 is administered from MGMT01.
+  - WireGuard admin peers (172.20.99.0/24) → 172.31.20.0/24: blocked. DC02 is administered from MGMT01.
 **Why:** It removes the single-DC risk and gives an off-site copy of AD without any change to the upstream router. A Linux gateway keeps the cloud DC off the internet entirely.
-**Verified:** Not built. The VPC and gw01's cloud firewall group exist; gw01 is the next step.
+**Verified:** Not built. gw01's cloud firewall group exists; lab-vpc is being recreated as 172.31.20.0/24, then gw01 is next.
 
 ## 019 – Security monitoring: Wazuh plus a small responder (planned)
 **Date:** 2026-12-16
@@ -182,3 +182,15 @@
 - A small Sentinel responder handles containment, and it knows the tiers: Tier 0 hosts are never touched, and isolation only happens to Tier 1 and 2 hosts, through a pfSense quarantine alias and a Proxmox token scoped to their pool. Those credentials are set up by hand, held only by the responder, and never given to an AI agent.
 **Why:** Wazuh covers collection, rules and dashboards, so the custom code shrinks to the part that's specific to this lab. Keeping automated actions off Tier 0 means a bad rule can't take down AD or the PKI.
 **Verified:** Not built. Starts after scheduled backups with a tested restore.
+
+## 020 – Off-site AD backups to gw01 in Vultr
+**Date:** 2026-12-16
+**Context:** DC01 is the only domain controller, and the only copy of AD lives on pve01. A second DC (DC02) is planned in Vultr, but a second DC isn't a backup: a bad delete or ransomware replicates to it within minutes.
+**Decision:**
+- gw01, a small Debian VPS in Vultr, ends a WireGuard tunnel that fw01 starts (172.20.98.0/24: fw01 .1, gw01 .2). fw01 dials out because the upstream router has no port forwards.
+- DC01 writes a nightly system-state backup with wbadmin to a second local disk (E:), keeping 7 versions. `scripts/Backup-SystemStateOffsite.ps1` then sends it with restic to rest-server on gw01 (daily 03:30, after the 02:00 vzdump job in [017]), which listens on the tunnel address only and runs `--append-only --private-repos`. `scripts/Install-OffsiteBackup.ps1` sets this up on DC01 (dry run by default).
+- restic encrypts before upload. The repository password lives on DC01 (SYSTEM and Administrators only) and in the password manager, never on gw01. Pruning runs on gw01 with the password typed by hand (`cloud/gw01/README.md`).
+- gw01 and the backups are Tier 0: they hold a copy of the AD database.
+- The Vultr VPC (lab-vpc) is 172.31.20.0/24, inside the 172.31.0.0/16 cloud reservation, so lab-wide rules for 172.20.0.0/16 don't reach DC02 by accident. Every path to it is opened one rule at a time.
+**Why:** Append-only means a compromised DC01 can add backups but not delete them. Encrypting on DC01 means a compromised gw01 or Vultr account can't read them. Pinned, SHA-256-checked releases keep the tools reproducible.
+**Verified:** Not deployed. Tested in a sandbox with restic 0.20.0 and rest-server 0.15.0: init, backup and a 5% data check succeed, `forget --prune` is refused by the append-only server, a wrong repository password returns exit 12, and another user's path is refused.

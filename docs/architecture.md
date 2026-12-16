@@ -31,7 +31,7 @@ This document explains how the lab is put together and why. Each major choice ha
 
 ## Firewall and segmentation
 
-The lab uses 172.20.0.0/16, carved into one /24 per zone (the third octet matches the VLAN ID). The planned Vultr site also sits inside it (tunnel 172.20.98.0/24, VPC 172.20.200.0/24), so it fits the existing routing. Its firewall rules are still opened one flow at a time, and admin VPN peers can't reach it [018]. 172.31.0.0/16 is held back for a future AWS VPC so the two never overlap. Diagram and address plan: [network-diagram.md](network-diagram.md).
+The lab uses 172.20.0.0/16, carved into one /24 per zone (the third octet matches the VLAN ID). The planned Vultr tunnel uses 172.20.98.0/24. 172.31.0.0/16 is held back for cloud networks: the Vultr VPC is 172.31.20.0/24, so lab-wide rules for 172.20.0.0/16 never reach DC02 by accident. Its firewall rules are opened one flow at a time, and admin VPN peers can't reach it [018]. Diagram and address plan: [network-diagram.md](network-diagram.md).
 
 | Zone | Contents | Policy |
 |---|---|---|
@@ -117,14 +117,14 @@ DC01 is a single point of failure, and the hypervisor's own disk is no place for
 ```mermaid
 flowchart LR
     fw["fw01<br/>tun_wg1 172.20.98.1"] -- "WireGuard, started from home<br/>(keepalive)" --> gw["gw01 (Debian)<br/>172.20.98.2<br/>restic REST server, append-only"]
-    gw --- vpc["Vultr VPC 172.20.200.0/24"]
+    gw --- vpc["Vultr VPC lab-vpc<br/>172.31.20.0/24"]
     vpc --- dc02["DC02<br/>AD DS + DNS<br/>no public interface"]
     dc01["DC01"] -. "AD replication<br/>site link HOME-VULTR" .-> dc02
     dc01 -. "system-state backup" .-> gw
 ```
 
 - **No inbound connection from the internet.** The upstream router can't forward ports, so fw01 opens the tunnel outbound and keeps it alive. gw01 is the only cloud host with a public address, and its own address gets no path into the lab. Only AD replication (DC02 ↔ DC01) and the backup upload (DC01 → gw01) cross the tunnel.
-- **Two different protections.** DC02 is a live replica in its own AD site, so the domain survives losing DC01. Separate system-state backups, copied to an append-only restic store on gw01, cover the case a replica can't: a bad change that replicates everywhere. restic encrypts on DC01, and the key never goes to gw01.
+- **Two different protections.** DC02 is a live replica in its own AD site, so the domain survives losing DC01. Separate nightly system-state backups, sent by `scripts/Backup-SystemStateOffsite.ps1` to an append-only restic store on gw01 [020], cover the case a replica can't: a bad change that replicates everywhere. restic encrypts on DC01, and the key never goes to gw01.
 - **DC02 and gw01 are Tier 0.** The cloud account uses MFA, and DC02 is never rolled back from a provider snapshot, which would cause a USN rollback. If it breaks, it is rebuilt and promoted again.
 
 ## Security monitoring (planned)
@@ -135,7 +135,7 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 
 | Area | Current | Planned |
 |---|---|---|
-| Backups | One-off vzdump of DC01 and CA01 to the VM disk (not restore-tested); runbook ready [017] | Nightly backups of DC01, CA01 and MGMT01 to a dedicated 1 TB drive, protected copies of ROOTCA01, monthly offline drive, quarterly DC01 restore test ([runbook](runbooks/proxmox-backup.md)), and off-site system state on gw01 [018] |
+| Backups | One-off vzdump of DC01 and CA01 to the VM disk (not restore-tested); runbook ready [017] | Nightly backups of DC01, CA01 and MGMT01 to a dedicated 1 TB drive, protected copies of ROOTCA01, monthly offline drive, quarterly DC01 restore test ([runbook](runbooks/proxmox-backup.md)), and off-site system state on gw01 [020] |
 | Monitoring | Ops portal written (`portal/`: CRL, certificate and Proxmox status), not deployed yet [016] | LibreNMS or Zabbix with Grafana, SNMP and syslog. Alerts on DC health, firewall, disk, WireGuard handshakes |
 | Security | Defender on Windows hosts | Wazuh with Sysmon, tier-aware containment [019] |
 | Config as code | PowerShell scripts in Git | VM templates (cloud-init, sysprep), Terraform with the Proxmox provider, Ansible, Pester and PSScriptAnalyzer in GitHub Actions |
@@ -150,5 +150,5 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 | Evaluation licenses | VMs stop working when they lapse | Expiry tracked; check with `slmgr /dlv` |
 | Upstream router not under my control | Blocks off-site VPN and public website | Overlay VPN fallback; documented dependency |
 | Single hypervisor, 24 GB RAM | No HA, limited headroom | Core editions, right-sized VMs, backups; 32 GB upgrade planned |
-| Backups on the same disk as the VMs | One disk failure loses VMs and backups together | Dedicated backup drive and offline copy [017], off-site copy [018] |
+| Backups on the same disk as the VMs | One disk failure loses VMs and backups together | Dedicated backup drive and offline copy [017], off-site copy [020] |
 | A domain controller in someone else's cloud | Tier 0 exposure outside the house | No public interface, MFA on the account, tunnel to the lab only, never restored from snapshot |

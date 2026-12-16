@@ -47,7 +47,7 @@ flowchart TB
 
     subgraph cloud["Vultr (planned)"]
         gw01["gw01<br/>Debian, WireGuard + restic<br/>tunnel 172.20.98.2"]
-        subgraph vpc["VPC 172.20.200.0/24"]
+        subgraph vpc["VPC lab-vpc 172.31.20.0/24"]
             dc02["DC02<br/>AD DS + DNS<br/>no public interface"]
         end
         gw01 --- vpc
@@ -81,8 +81,8 @@ DC01, CA01, ROOTCA01, MGMT01, Wazuh and WEB-01 are VMs on pve01, and ops01 is an
 | VLAN 40 DMZ | 172.20.40.0/24 | 172.20.40.1 | Internet-facing services |
 | WireGuard tunnel | 172.20.99.0/24 | | Remote admin peers |
 | Cloud tunnel | 172.20.98.0/24 | | fw01 (.1, tun_wg1) to gw01 (.2), planned |
-| Vultr VPC | 172.20.200.0/24 | | DC02 and gw01's private side, planned |
-| Reserved | 172.31.0.0/16 | | Future AWS VPC (site-to-site VPN) |
+| Vultr VPC (lab-vpc) | 172.31.20.0/24 | | DC02 and gw01's private side, planned [018, 020] |
+| Cloud reservation | 172.31.0.0/16 | | Cloud networks: Vultr lab-vpc now, AWS later |
 
 ## Traffic policy (summary)
 
