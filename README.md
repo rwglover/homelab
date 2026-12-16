@@ -44,7 +44,7 @@ flowchart LR
 | DC01 | Domain controller, DNS | Windows Server 2025 Core | Servers |
 | CA01 | Enterprise issuing CA | Windows Server 2025 | Servers |
 | ROOTCA01 | Offline root CA (powered off) | Windows Server 2025 | Servers |
-| RWGCMD01 | Management workstation (formerly WIN11-CLIENT) | Windows 11 Enterprise | Clients, moving to Management |
+| RWGCMD01 | Management workstation (formerly WIN11-CLIENT) | Windows 11 Enterprise | Management, 172.20.10.20 |
 | AGENT01 | Automation jump host *(being rebuilt as a VM)* | TBD | Management |
 | MGMT01 | Tier 0 management VM *(planned)* | Windows Server 2025 | Servers |
 | WEB-01 | Web server and SSO *(planned)* | Debian, nginx, Keycloak | DMZ |

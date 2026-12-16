@@ -21,6 +21,7 @@ flowchart TB
     subgraph mgmt["LAN / Management: 172.20.10.0/24"]
         pve01["pve01<br/>Proxmox VE 9<br/>172.20.10.10"]
         agent01["AGENT01<br/>automation jump host<br/>(not domain-joined, VM rebuild planned)"]
+        win11["RWGCMD01<br/>management workstation<br/>Windows 11, not domain-joined<br/>172.20.10.20"]
     end
 
     subgraph v20["VLAN 20 SERVERS: 172.20.20.0/24"]
@@ -31,7 +32,7 @@ flowchart TB
     end
 
     subgraph v30["VLAN 30 CLIENTS: 172.20.30.0/24"]
-        win11["RWGCMD01<br/>management workstation<br/>Windows 11, not domain-joined<br/>(moving to Management)"]
+        testclient["Domain test client<br/>(VM planned)"]
     end
 
     subgraph v40["VLAN 40 DMZ: 172.20.40.0/24"]
@@ -48,8 +49,7 @@ flowchart TB
     sw --- v40
     peers -. "UDP 51820" .-> fw01
 
-    win11 -. "TCP 80 CRL/AIA<br/>RPC 135 + dynamic: enrollment" .-> ca01
-    win11 -. "AD auth, DNS" .-> dc01
+    win11 -. "TCP 80 CRL/AIA" .-> ca01
     web01 -. "TCP 636 LDAPS only (planned)" .-> dc01
 ```
 
