@@ -140,6 +140,20 @@
 **Why:** The DMZ is for internet-facing services and may reach DC01 on TCP 636 only [009]. An admin page that reads the hypervisor is internal, and on the Management LAN it needs no new firewall path into pve01.
 **Verified:** Unit tests only so far (`pytest` in `portal/`). Not deployed.
 
+## 017 – Proxmox backups and restore testing
+**Date:** 2026-12-16
+**Context:** Every VM lives on pve01's one disk. The only backup is a manual vzdump of DC01 and CA01 to `local` (2026-12-15), on that same disk and never restored. Four spare 1 TB 2.5" SATA drives are waiting for a USB dock or NAS.
+**Decision:**
+- Drive 1 becomes Proxmox directory storage `backup1` (ext4, `is_mountpoint`), holding backups only. Retention: 7 daily, 4 weekly, 3 monthly.
+- Nightly job at 02:00 for DC01 (101), CA01 (102) and MGMT01 (104): snapshot mode, zstd.
+- ROOTCA01 (103) stays out of the nightly job. It gets a manual stop-mode backup, marked protected, after every power-on, on both drives.
+- Drive 2 (`backup2`) gets a separate monthly backup and is kept unplugged, for a 3-2-1 copy.
+- Restore test every 3 months: restore DC01 to VM 901 with `link_down=1`, check AD services and SYSVOL in the console, then destroy it.
+- Steps: [runbooks/proxmox-backup.md](runbooks/proxmox-backup.md).
+**Why:** A backup on the VM disk doesn't survive a disk failure, and an untested backup is a guess. The offline root changes only when powered on, so nightly copies would add nothing but more copies of its key. A restored DC on the live VLAN would clash with DC01, so the test copy never gets a network link.
+**Trade-off:** vzdump files on a directory store aren't encrypted, so the drives hold Tier 0 secrets (`ntds.dit`, CA keys) and are handled as Tier 0 hardware. Without the QEMU guest agent the backups are crash-consistent, not VSS-consistent.
+**Verified:** Pending: the drives aren't connected yet. A DC01 restore test can run now from the 2026-12-15 backup on `local`.
+
 ## 018 – Off-site DC02 on Vultr (planned)
 **Date:** 2026-12-16
 **Context:** DC01 is the only domain controller, and its only backups sit on the same hypervisor. The upstream router accepts no inbound connections, so a cloud site has to be reached by a tunnel the lab starts itself. The earlier plan put a second DC in AWS; Vultr is cheaper for one small Windows VM.

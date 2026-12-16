@@ -135,7 +135,7 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 
 | Area | Current | Planned |
 |---|---|---|
-| Backups | One-off vzdump of DC01 and CA01 to the hypervisor's own disk (not restore-tested) | Scheduled vzdump to a dedicated 1 TB drive, a second drive rotated offline, offline copy of ROOTCA01, a tested DC01 restore, and off-site system state on gw01 [018] |
+| Backups | One-off vzdump of DC01 and CA01 to the VM disk (not restore-tested); runbook ready [017] | Nightly backups of DC01, CA01 and MGMT01 to a dedicated 1 TB drive, protected copies of ROOTCA01, monthly offline drive, quarterly DC01 restore test ([runbook](runbooks/proxmox-backup.md)), and off-site system state on gw01 [018] |
 | Monitoring | Ops portal written (`portal/`: CRL, certificate and Proxmox status), not deployed yet [016] | LibreNMS or Zabbix with Grafana, SNMP and syslog. Alerts on DC health, firewall, disk, WireGuard handshakes |
 | Security | Defender on Windows hosts | Wazuh with Sysmon, tier-aware containment [019] |
 | Config as code | PowerShell scripts in Git | VM templates (cloud-init, sysprep), Terraform with the Proxmox provider, Ansible, Pester and PSScriptAnalyzer in GitHub Actions |
@@ -150,5 +150,5 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 | Evaluation licenses | VMs stop working when they lapse | Expiry tracked; check with `slmgr /dlv` |
 | Upstream router not under my control | Blocks off-site VPN and public website | Overlay VPN fallback; documented dependency |
 | Single hypervisor, 24 GB RAM | No HA, limited headroom | Core editions, right-sized VMs, backups; 32 GB upgrade planned |
-| Backups on the same disk as the VMs | One disk failure loses VMs and backups together | Dedicated backup drive, offline copy, off-site copy [018] |
+| Backups on the same disk as the VMs | One disk failure loses VMs and backups together | Dedicated backup drive and offline copy [017], off-site copy [018] |
 | A domain controller in someone else's cloud | Tier 0 exposure outside the house | No public interface, MFA on the account, tunnel to the lab only, never restored from snapshot |
