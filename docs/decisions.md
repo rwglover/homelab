@@ -159,7 +159,7 @@
 **Context:** DC01 is the only domain controller, and the only copy of AD lives on pve01. A second DC (DC02) is planned in Vultr, but a second DC isn't a backup: a bad delete or ransomware replicates to it within minutes.
 **Decision:**
 - gw01, a small Debian VPS in Vultr, ends a WireGuard tunnel that fw01 starts (172.20.98.0/24: fw01 .1, gw01 .2). fw01 dials out because the upstream router has no port forwards.
-- DC01 writes a nightly system-state backup with wbadmin to a second local disk (E:), keeping 7 versions. `scripts/Backup-SystemStateOffsite.ps1` then sends it with restic to rest-server on gw01, which listens on the tunnel address only and runs `--append-only --private-repos`. `scripts/Install-OffsiteBackup.ps1` sets this up on DC01 (dry run by default).
+- DC01 writes a nightly system-state backup with wbadmin to a second local disk (E:), keeping 7 versions. `scripts/Backup-SystemStateOffsite.ps1` then sends it with restic to rest-server on gw01 (daily 03:30, after the 02:00 vzdump job in [017]), which listens on the tunnel address only and runs `--append-only --private-repos`. `scripts/Install-OffsiteBackup.ps1` sets this up on DC01 (dry run by default).
 - restic encrypts before upload. The repository password lives on DC01 (SYSTEM and Administrators only) and in the password manager, never on gw01. Pruning runs on gw01 with the password typed by hand (`cloud/gw01/README.md`).
 - gw01 and the backups are Tier 0: they hold a copy of the AD database.
 - Open: the Vultr VPC was created as 172.20.200.0/24, but CLAUDE.md reserves 172.31.0.0/16 for a cloud VPC. Settle this before DC02 is built. The backup path only uses the tunnel address, so it doesn't depend on that choice.

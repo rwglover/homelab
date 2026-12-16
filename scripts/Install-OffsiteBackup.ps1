@@ -27,7 +27,7 @@ param(
     [string]$RestHost     = '172.20.98.2',
     [int]   $RestPort     = 8000,
     [string]$RestUser     = 'dc01',
-    [string]$RunAt        = '02:00',
+    [string]$RunAt        = '03:30',
     [switch]$Commit
 )
 
