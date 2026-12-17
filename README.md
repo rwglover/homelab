@@ -49,7 +49,7 @@ flowchart LR
 | ROOTCA01 | Offline root CA (powered off) | Windows Server 2025 | Servers |
 | RWGCMD01 | Management workstation (formerly WIN11-CLIENT) | Windows 11 Enterprise | Management, 172.20.10.20 |
 | AGENT01 | Automation jump host *(being rebuilt as a VM)* | TBD | Management |
-| ops01 | Ops portal *(planned LXC)* | Debian 13, Caddy | Management, 172.20.10.30 |
+| ops01 | Ops portal (LXC) | Debian 13, Caddy | Management, 172.20.10.30 |
 | MGMT01 | Tier 0 management VM *(being built)* | Windows Server 2025 | Servers |
 | WEB-01 | Web server and SSO *(planned)* | Debian, nginx, Keycloak | DMZ |
 | Wazuh | Security monitoring *(planned)* | Ubuntu 24.04 | Servers |

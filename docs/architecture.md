@@ -84,7 +84,7 @@ flowchart TB
 - **Web UIs:** the pfSense and Proxmox web interfaces use Web Server certificates issued by CA01 (fw01.lab.rwglover.com and pve01.lab.rwglover.com, with their IPs as SANs), replacing their self-signed defaults, so browsers that trust the lab root show them as secure. The CSRs were made on each appliance, so the private keys never left them. ops01 will get one the same way.
 - **Autoenrollment** [013] is driven by a domain-level GPO, and the Windows 11 client enrolled its Workstation certificate without any manual step.
 - **LDAPS** on DC01 uses a CA-issued certificate. Verified with a TLS 1.3 handshake from CA01.
-- **Known maintenance date:** the root CRL expires **29 May 2027**. The root has to be brought online and the CRL republished before then, or certificate validation fails lab-wide. The ops portal warns at 60 days and goes red at 30, and it watches the issuing CA's base (weekly) and delta (daily) CRLs and the web UI and LDAPS certificates too.
+- **Known maintenance date:** republish the root CRL before **29 May 2027** (the live CRL's hard expiry, its nextUpdate, is 1 June 2027). The root has to be brought online and the CRL republished before then, or certificate validation fails lab-wide. The ops portal warns at 60 days and goes red at 30, and it watches the issuing CA's base (weekly) and delta (daily) CRLs and the web UI and LDAPS certificates too.
 
 ## Remote access
 
@@ -136,7 +136,7 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 | Area | Current | Planned |
 |---|---|---|
 | Backups | One-off vzdump of DC01 and CA01 to the VM disk (not restore-tested); runbook ready [017] | Nightly backups of DC01, CA01 and MGMT01 to a dedicated 1 TB drive, protected copies of ROOTCA01, monthly offline drive, quarterly DC01 restore test ([runbook](runbooks/proxmox-backup.md)), and off-site system state on gw01 [020] |
-| Monitoring | Ops portal written (`portal/`: CRL, certificate and Proxmox status), not deployed yet [016] | LibreNMS or Zabbix with Grafana, SNMP and syslog. Alerts on DC health, firewall, disk, WireGuard handshakes |
+| Monitoring | Ops portal live on ops01 (`portal/`: CRL, certificate and Proxmox status) [016] | LibreNMS or Zabbix with Grafana, SNMP and syslog. Alerts on DC health, firewall, disk, WireGuard handshakes |
 | Security | Defender on Windows hosts | Wazuh with Sysmon, tier-aware containment [019] |
 | Config as code | PowerShell scripts in Git | VM templates (cloud-init, sysprep), Terraform with the Proxmox provider, Ansible, Pester and PSScriptAnalyzer in GitHub Actions |
 | Drift | None | Weekly `Get-ADDrift.ps1`: privileged group baseline, dcdiag summary, stale computers |
