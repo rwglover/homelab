@@ -138,7 +138,7 @@
 - Caddy terminates TLS with a CA01 Web Server certificate and requires basic auth. The app listens on 127.0.0.1 only. oauth2-proxy with Keycloak replaces basic auth once Keycloak is built.
 - It tracks the root CRL (expires 29 May 2027) as well as the issuing CA's base and delta CRLs.
 **Why:** The DMZ is for internet-facing services and may reach DC01 on TCP 636 only [009]. An admin page that reads the hypervisor is internal, and on the Management LAN it needs no new firewall path into pve01.
-**Verified:** Unit tests only so far (`pytest` in `portal/`). Not deployed.
+**Verified:** 2026-12-16: deployed on ops01 (container 110, Debian 13, 512 MB) and reached at https://ops01.lab.rwglover.com from RWGCMD01 with a trusted CA01 certificate. Without a login Caddy returns 401. All checks show green: root, base and delta CRLs, the fw01, pve01 and LDAPS certificates, and Proxmox through the read-only token. ops01 reached CA01 on TCP 80 with no new rule. The CSR was pulled through a temporary SERVERS → ops01 TCP 8000 rule ("TEMP CSR pull - delete"), which must be deleted after use. The live root CRL's nextUpdate is 1 June 2027 15:12 UTC.
 
 ## 017 – Proxmox backups and restore testing
 **Date:** 2026-12-16
