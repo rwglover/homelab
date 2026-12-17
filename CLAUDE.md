@@ -16,7 +16,7 @@ Check `docs/network-diagram.md` if anything here looks out of date, and update b
 
 | Network | Subnet | What lives there |
 |---|---|---|
-| Management LAN (untagged) | 172.20.10.0/24, gateway 172.20.10.1 | fw01 web UI (172.20.10.1), pve01 (172.20.10.10), RWGCMD01 workstation (172.20.10.20), ops01 portal (172.20.10.30, planned) |
+| Management LAN (untagged) | 172.20.10.0/24, gateway 172.20.10.1 | fw01 web UI (172.20.10.1), pve01 (172.20.10.10), RWGCMD01 workstation (172.20.10.20), ops01 portal (172.20.10.30, LXC 110) |
 | VLAN 20 SERVERS | 172.20.20.0/24 | DC01 172.20.20.10, CA01 172.20.20.11, ROOTCA01 (powered off), MGMT01 (Tier 0 admin VM), Wazuh (planned) |
 | VLAN 30 CLIENTS | 172.20.30.0/24 | Domain workstations (none right now) |
 | VLAN 40 DMZ | 172.20.40.0/24 | WEB-01 + Keycloak (planned, not built) |
@@ -26,7 +26,7 @@ Check `docs/network-diagram.md` if anything here looks out of date, and update b
 
 - For VLANs, the third octet matches the VLAN ID. Inter-VLAN traffic is denied by default and opened one flow at a time.
 - Names: AD domain `ad.rwglover.com` (DC01 is DNS for it). Firewall and hypervisor live outside AD on purpose: `fw01.lab.rwglover.com`, `pve01.lab.rwglover.com`.
-- PKI: offline root "RWG Root CA" on ROOTCA01, issuing CA "RWG Issuing CA 01" on CA01. CRLs and AIA are served by IIS on CA01 at `http://pki.ad.rwglover.com/CertEnroll/` (folder `C:\PKI`). Issuing CA: base CRL weekly, delta CRL daily. **The root CRL expires 29 May 2027** and must be republished before then.
+- PKI: offline root "RWG Root CA" on ROOTCA01, issuing CA "RWG Issuing CA 01" on CA01. CRLs and AIA are served by IIS on CA01 at `http://pki.ad.rwglover.com/CertEnroll/` (folder `C:\PKI`). Issuing CA: base CRL weekly, delta CRL daily. **Republish the root CRL before 29 May 2027** (its nextUpdate, the hard expiry, is 1 June 2027).
 - `pki.ad.rwglover.com` does not resolve from the Management LAN today. Tools there use `http://172.20.20.11/CertEnroll/`.
 - One hypervisor (pve01, Proxmox VE 9, 24 GB RAM, moving to 32 GB). Every VM or container has to earn its memory.
 - The lab sits behind a residential router nobody here administers. There is no inbound access from the internet.
