@@ -30,6 +30,38 @@ def worst(states: list[str]) -> str:
     return max(states, key=lambda s: RANK[s]) if states else "ok"
 
 
+def tiles(
+    crls: list[pki.CrlStatus], certs: list[pki.CertStatus], pve: proxmox.PveStatus
+) -> list[dict]:
+    """The four numbers across the top of the page: value, label, state."""
+    out: list[dict] = []
+
+    root = next((c for c in crls if "root" in c.name.lower()), crls[0] if crls else None)
+    if root is not None:
+        days = None if root.hours_left is None else round(root.hours_left / 24)
+        out.append({"value": "n/a" if days is None else days, "label": "Days to root CRL expiry",
+                    "state": root.state})
+
+    live = [c for c in certs if c.days_left is not None]
+    if live:
+        soonest = min(live, key=lambda c: c.days_left)
+        out.append({"value": round(soonest.days_left), "label": "Days to next cert expiry",
+                    "state": soonest.state})
+    elif certs:
+        out.append({"value": "n/a", "label": "Days to next cert expiry", "state": "error"})
+
+    if pve.online:
+        out.append({"value": f"{pve.guests_running}/{len(pve.guests)}", "label": "Guests running",
+                    "state": "ok"})
+        fullest = max(pve.storage, key=lambda s: s.used_pct, default=None)
+        if fullest is not None:
+            out.append({"value": f"{fullest.used_pct:.0f}%", "label": f"{fullest.name} used",
+                        "state": fullest.state})
+    else:
+        out.append({"value": "n/a", "label": "Proxmox", "state": pve.state})
+    return out
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
     app = FastAPI(title="RWG lab ops portal", docs_url=None, redoc_url=None, openapi_url=None)
@@ -52,6 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "checked_at": datetime.now(UTC),
             "overall": worst([c.state for c in crls] + [c.state for c in certs] + [pve.state]),
+            "tiles": tiles(crls, certs, pve),
             "crls": crls,
             "certs": certs,
             "pve": pve,
