@@ -100,3 +100,18 @@ def test_proxmox_settings_from_env():
     })
     assert s.proxmox.base_url == "https://pve01.lab.rwglover.com:8006"
     assert proxmox.not_configured().configured is False
+
+
+def test_tiles_summarise_root_crl_and_soonest_cert():
+    crls, certs = fake_results()
+    tiles = main.tiles(crls, certs, proxmox.not_configured())
+    assert tiles[0] == {"value": 50, "label": "Days to root CRL expiry", "state": "warn"}
+    assert tiles[1] == {"value": 600, "label": "Days to next cert expiry", "state": "ok"}
+    assert tiles[2]["label"] == "Proxmox"
+
+
+def test_fonts_are_local(client):
+    css = client.get("/static/style.css").text
+    assert "fonts.googleapis" not in css and "fonts.gstatic" not in css
+    r = client.get("/static/fonts/ibm-plex-sans-latin-400-normal.woff2")
+    assert r.status_code == 200 and len(r.content) > 1000

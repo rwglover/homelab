@@ -15,6 +15,7 @@ Status: code and tests only. **Not deployed yet.**
 | Runs on ops01, a small Debian LXC on the **Management LAN** (172.20.10.30), not the DMZ | It's an internal admin page. pve01 is on the same network, so no new firewall hole into the hypervisor. |
 | FastAPI + Jinja2 + HTMX, no build step | Small enough to read in one sitting. HTMX refreshes the cards every 60 s. |
 | htmx served from `app/static`, no CDN | No outside JavaScript on an admin page, and a strict Content-Security-Policy. |
+| Styled with the rwglover.com site theme (navy, cyan, amber, IBM Plex) | The portal looks like part of the same site. Fonts are served from `app/static/fonts` (SIL Open Font License), not Google Fonts, so the CSP stays `'self'`. |
 | Caddy in front, basic auth for now | Keycloak doesn't exist yet. When it does, oauth2-proxy replaces basic auth and the app doesn't change. |
 | App listens on 127.0.0.1 only | The only way in is through Caddy's login. |
 | Read-only everywhere | Proxmox token with PVEAuditor; CRLs over plain HTTP; certificates read from a TLS handshake. |
