@@ -220,6 +220,21 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Verified:** 2026-12-15: on the Management LAN at 172.20.10.20 (static mapping; this also cleared an address clash at .25). CA chain imported, and the pfSense and Proxmox web interfaces load as secure with their CA01 certificates. Pending: first script run and Tailscale connection.
 
+## 015 – SSH key logon for Tier 0 (temporary)
+
+**Date:** 2026-12-14
+
+**Context:** Tier 0 work on DC01 and CA01 is done over SSH as t0-rglover, which meant typing the Domain Admin password for every session. The Tier 0 management VM (MGMT01) that should be the source of those sessions isn't built yet.
+
+**Decision:**
+- Installed the public half of RWGCMD01's passphrase-protected ed25519 key (created by `scripts/Initialize-RWGCMD01.ps1` [014]) in `%ProgramData%\ssh\administrators_authorized_keys` on DC01 and CA01. That's the file OpenSSH on Windows uses for members of the local Administrators group.
+- Added `dc01` and `ca01` aliases to RWGCMD01's SSH client config, logging in as t0-rglover.
+- Planned replacement: build MGMT01, generate a Tier 0 key there, then remove RWGCMD01's key from both servers' `administrators_authorized_keys`.
+
+**Why:** It stops the Domain Admin password being typed for every session until MGMT01 exists. Trade-off: until then, RWGCMD01 is acting as a Tier 0 device, which the tier model [007] doesn't allow. It's reachable from off-site over Remote Desktop through Tailscale [014], so whoever controls it and knows the key's passphrase can reach Domain Admin. Because the key sits in the shared administrators file, it's accepted for any administrator account on those servers, not only t0-rglover. Key logons also don't use NTLM, so Protected Users may not restrict them the way it blocked RDP in [011]. The Tier 0 logon restrictions have to be tested against SSH key logons, not just interactive sign-ins.
+
+**Verified:** `ssh -o BatchMode=yes` to DC01 and CA01 returned each server's hostname without a password prompt.
+
 ## 016 – Lab ops portal on the Management LAN
 
 **Date:** 2026-12-16
