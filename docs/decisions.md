@@ -1,140 +1,339 @@
 # Decision Log
+
+Every design change gets a numbered entry. Numbers are never reused, and an entry that is replaced stays here and points to the one that replaces it.
+
+Each entry uses the same fields, in this order:
+
+- **Date:** when the decision was made.
+- **Context:** the problem or situation that forced a choice.
+- **Decision:** what was chosen. Fixes found while building it go here too.
+- **Why:** the reasons, then any trade-off accepted.
+- **Verified:** how it was checked and when, or what is still pending.
+
+Headings end in *(planned)* until what they describe is running, and in *(temporary)* for a stopgap with a planned replacement. Bracketed numbers such as [009] point to other entries.
+
 ## 001 – Lab address space: 172.20.0.0/16
+
 **Date:** 2026-11-19
-**Context:** The home network (upstream router) uses 10.0.0.0/8, which covers every 10.x range.
-**Decision:** All lab networks behind pfSense use 172.20.0.0/16, one /24 per VLAN.
-**Why:** Overlapping subnets on pfSense WAN and LAN break routing. 172.31.0.0/16 is avoided because it's the AWS default VPC range, reserved for a future site-to-site VPN.
+
+**Context:** The upstream home network uses the 10.0.0.0/8 private range, so no 10.x subnet is safe for the lab.
+
+**Decision:** All lab networks behind pfSense use 172.20.0.0/16, one /24 per VLAN. 172.31.0.0/16 is held back for cloud networks.
+
+**Why:** Overlapping subnets on pfSense WAN and LAN break routing. 172.31.0.0/16 is kept out of the lab because it's the AWS default VPC range and is reserved for a site-to-site VPN to the cloud (now the Vultr VPC [018]).
+
+**Verified:** Lab VLANs reach the internet through fw01's WAN with no routing overlap [004].
 
 ## 002 – Proxmox management moved into the lab network
+
 **Date:** 2026-11-23
+
 **Context:** The plan was to keep Proxmox management on the home network as a lockout fallback, but the home switch had no free port.
+
 **Decision:** Proxmox management moved to 172.20.10.10/24 behind pfSense.
-**Trade-off:** If pfSense fails, the web UI is unreachable. Fallback is local console access over HDMI.
+
+**Why:** It was the only port available. Trade-off: if pfSense fails, the web UI is unreachable, so the fallback is local console access over HDMI.
+
+**Verified:** The Proxmox web interface loads at 172.20.10.10:8006 from the lab [006, 012].
 
 ## 003 – Proxmox repositories
+
 **Date:** 2026-11-23
+
 **Context:** On Proxmox VE 9.2, the enterprise repos were active and the Debian repos were disabled.
+
 **Decision:** Disabled the enterprise and Ceph enterprise repos, enabled pve-no-subscription and the Debian main and security repos, then ran a full upgrade.
+
 **Why:** No subscription, and the host needs Debian security patches.
 
+**Verified:** Not recorded at the time.
+
 ## 004 – VLAN segmentation
+
 **Date:** 2026-11-23
-**Decision:** Management stays untagged (172.20.10.0/24). VLANs 20 SERVERS, 30 CLIENTS and 40 DMZ are tagged on a trunk from pfSense through a GS308E to a VLAN-aware Proxmox bridge.
-**Policy:** Each VLAN may reach pfSense DNS and the internet, and is blocked from all RFC1918 ranges (alias PRIVATE_NETS).
+
+**Context:** Servers, clients and internet-facing hosts need separate trust zones, and they all share one switch and one hypervisor.
+
+**Decision:**
+- Management stays untagged (172.20.10.0/24). VLANs 20 SERVERS, 30 CLIENTS and 40 DMZ are tagged on a trunk from pfSense through a GS308E to a VLAN-aware Proxmox bridge.
+- Each VLAN may reach pfSense DNS and the internet, and is blocked from all RFC1918 ranges (alias PRIVATE_NETS). Flows between zones are opened one at a time.
+
+**Why:** Default deny between zones limits what a compromised host can reach. Management stays untagged because tagging it risks locking out pfSense, the switch and Proxmox at once.
+
 **Verified:** A test container on VLAN 20 got a DHCP lease, resolved DNS and reached the internet, and failed to reach management (172.20.10.10).
-**Why untagged management:** Tagging the management network risks locking out pfSense, the switch and Proxmox at once.
 
 ## 005 – First domain controller: DC01
+
 **Date:** 2026-11-26
-**Decision:** Windows Server 2025 (Server Core, Evaluation) as the first DC of a new forest, **ad.rwglover.com** (NetBIOS RWGLOVER), with AD-integrated DNS.
-**Build:** Proxmox VM 101: 2 vCPU, 2 GB RAM, 32 GB disk, UEFI with vTPM, VirtIO SCSI and network. Static IP 172.20.20.10 on VLAN 20 SERVERS. DNS forwarder 172.20.20.1 (pfSense). Promoted with `scripts/Install-DC.ps1` (dry run by default, `-Commit` to apply).
+
+**Context:** The lab needs a directory for identity and DNS, and the planned enterprise CA needs a domain to join.
+
+**Decision:**
+- Windows Server 2025 (Server Core, Evaluation) as the first DC of a new forest, **ad.rwglover.com** (NetBIOS RWGLOVER), with AD-integrated DNS.
+- Proxmox VM 101: 2 vCPU, 2 GB RAM, 32 GB disk, UEFI with vTPM, VirtIO SCSI and network. Static IP 172.20.20.10 on VLAN 20 SERVERS. DNS forwarder 172.20.20.1 (pfSense). Promoted with `scripts/Install-DC.ps1` (dry run by default, `-Commit` to apply).
+- Fixed during the build: the network adapter was missing because the VirtIO NetKVM driver wasn't loaded during setup, so it was installed with `pnputil`. Windows Update failed (0x80240438) because DNS was set to IPv6 placeholder addresses, so DNS was set to pfSense explicitly.
+
 **Why:**
 - Server Core keeps the footprint small and forces management through PowerShell and RSAT.
 - A subdomain of a domain I own avoids `.local` and keeps the public rwglover.com free for the website and Microsoft 365 hybrid identity.
-**Issues fixed:**
-- The network adapter was missing because the VirtIO NetKVM driver wasn't loaded during setup. Installed it with `pnputil`.
-- Windows Update failed (0x80240438) because DNS was set to IPv6 placeholder addresses. Set DNS to pfSense explicitly.
+
 **Verified:** Get-ADDomain, DNS forwarder and external name resolution all pass, and DFSR event 4602 confirms SYSVOL initialized. dcdiag flags DFSREvent for events logged during promotion, which clears after 24 hours.
 
 ## 006 – Wi-Fi admin access to the lab (temporary)
+
 **Date:** 2026-11-26
-**Context:** The admin laptop needs to reach the lab over home Wi-Fi (10.0.0.0/8), not only by Ethernet on the lab switch.
+
+**Context:** The admin laptop needs to reach the lab over home Wi-Fi, not only by Ethernet on the lab switch.
+
 **Decision:**
 - Removed the "Block private networks" rule on pfSense WAN.
-- Added a WAN pass rule: source HOME-LAPTOP-IP (admin laptop) → 172.20.0.0/16.
-- Added a persistent route on the laptop: 172.20.0.0/16 via FW01-WAN-IP (pfSense WAN).
-- Reserved both addresses in the upstream router.
-**Trade-off:** Only one host is allowed in, but access depends on a fixed IP and only works inside the house. The bogon block stays in place.
-**Planned replacement:** WireGuard VPN on pfSense for remote admin access from anywhere.
+- Added a WAN pass rule: source the admin laptop's reserved home address → 172.20.0.0/16.
+- Added a persistent route on the laptop: 172.20.0.0/16 via pfSense's WAN address.
+- Reserved both addresses on the upstream router.
+- Planned replacement: WireGuard on pfSense for remote admin access from anywhere [012].
+
+**Why:** It was the quickest way in that allows only one host. Trade-off: access depends on a fixed IP and only works inside the house. The bogon block stays in place.
+
 **Verified:** Over Wi-Fi, pinged pfSense (172.20.10.1) and Proxmox (172.20.10.10), and loaded the Proxmox web interface.
 
 ## 007 – Admin account tiering
+
 **Date:** 2026-11-26
+
 **Context:** The built-in Administrator was being used for daily work.
+
 **Decision:** Created t0-rglover in RWG/Admin/Tier0 as the day-to-day Domain Admin account (marked sensitive, cannot be delegated). The built-in Administrator got a 25+ character random password stored in a password manager and is reserved for break-glass recovery. It stays enabled.
+
 **Why:** Separating named admin accounts by tier limits credential exposure and gives an audit trail tied to a person.
+
 **Verified:** Signed in over SSH as t0-rglover, and whoami /groups shows Domain Admins.
 
 ## 008 – Lab DNS design
+
 **Date:** 2026-11-26
+
 **Context:** Clients, the firewall and the admin laptop need to resolve the AD domain without making pfSense authoritative for it.
+
 **Decision:**
 - pfSense renamed to fw01.lab.rwglover.com. It deliberately doesn't use the AD domain, so its resolver doesn't shadow ad.rwglover.com.
 - DNS Resolver Domain Override: ad.rwglover.com → 172.20.20.10 (DC01).
 - CLIENTS and SERVERS DHCP hand out DC01 as DNS and ad.rwglover.com as the domain suffix.
-- pfSense upstream DNS is 1.1.1.1 and 9.9.9.9, with the upstream router's DHCP-provided DNS override disabled.
-- Resolver access list allows the admin laptop (HOME-LAPTOP-IP/32) on Wi-Fi.
+- pfSense upstream DNS is 1.1.1.1 and 9.9.9.9, with the upstream router's DHCP-provided DNS override disabled. (Upstream queries now go over TLS [021].)
+- Resolver access list allows the admin laptop's home address (/32) on Wi-Fi.
+
 **Why:** AD records stay authoritative on the DC, and lab DNS doesn't depend on the home router.
+
 **Verified:** From the Wi-Fi laptop, nslookup through 172.20.10.1 resolves dc01.ad.rwglover.com and fw01.lab.rwglover.com.
 
-## 009 – Website login: Keycloak
+## 009 – Website login: Keycloak (planned)
+
 **Date:** 2026-11-27
+
 **Context:** rwglover.com needs every page behind a login, a contact form for visitors without one, and no paid services.
+
 **Decision:** Self-hosted Keycloak in VLAN 40 DMZ as the site's sign-in server.
 - AD accounts federate from DC01 over LDAPS (TCP 636) with a certificate from CA01.
 - Visitor accounts are local Keycloak users I create, with password plus TOTP.
 - Admin accounts can sign in with CA01-issued user certificates.
 - Public HTTPS uses Let's Encrypt, since outside browsers won't trust ROOTCA01.
-**Build order:** ROOTCA01 → CA01 → Keycloak.
-**Why:** Free and self-hosted, uses the lab's AD and PKI instead of a separate user store, and mirrors enterprise SSO.
-**Trade-off:** One pfSense rule from the DMZ to DC01 on TCP 636 opens a hole in the DMZ's block on private ranges.
+- Build order: ROOTCA01 → CA01 → Keycloak.
+
+**Why:** Free and self-hosted, uses the lab's AD and PKI instead of a separate user store, and mirrors enterprise SSO. Trade-off: one pfSense rule from the DMZ to DC01 on TCP 636 opens a hole in the DMZ's block on private ranges.
+
+**Verified:** Not built. The PKI and LDAPS prerequisites are done [011, 013].
 
 ## 010 – Offline root clock and time zone
+
 **Date:** 2026-11-30
+
 **Context:** CA01's certificate failed validation as "not yet valid." ROOTCA01 is offline and can't sync time, and Windows defaulted to Pacific while Proxmox presents the hardware clock in local Mountain time, so the root's clock ran one hour fast.
-**Decision:** Set every lab server to Mountain Standard Time. ROOTCA01's clock gets checked against a reference before every signing or CRL publication.
-**Also fixed:** ROOTCA01's CRL publication path had been set to the certificate naming pattern (%1_%3%4.crt), so the CRL overwrote the root certificate file. Corrected CRLPublicationURLs and CACertPublicationURLs, re-exported the root certificate, re-published it to AD, and re-signed CA01 (request 5).
+
+**Decision:**
+- Set every lab server to Mountain Standard Time. ROOTCA01's clock gets checked against a reference before every signing or CRL publication.
+- Fixed at the same time: ROOTCA01's CRL publication path had been set to the certificate naming pattern (%1_%3%4.crt), so the CRL overwrote the root certificate file. Corrected CRLPublicationURLs and CACertPublicationURLs, re-exported the root certificate, re-published it to AD, and re-signed CA01 (request 5).
+
+**Why:** An offline CA has no time source, so a wrong clock silently produces certificates and CRLs that aren't valid yet.
+
 **Verified:** certutil -verify -urlfetch on CA01.crt shows the correct HTTP AIA and CDP URLs and passes the revocation check.
 
 ## 011 – Issuing CA online, client access by tier
+
 **Date:** 2026-11-30
+
+**Context:** With CA01's certificate signed by the root [010], the issuing CA could go online. Workstations also needed a way to join the domain and be administered without Domain Admin.
+
 **Decision:**
 - CA01 "RWG Issuing CA 01" is installed as the enterprise subordinate CA: weekly base CRL, daily delta CRL, 2-year maximum certificate validity, auditing enabled. CRLs and the AIA certificate are published to http://pki.ad.rwglover.com/CertEnroll.
 - pfSense allows CLIENTS → CA01 on TCP 80 for CRL and AIA downloads.
 - Delegated domain join: group T2-DomainJoin holds the minimum rights on OU=Workstations, and ms-DS-MachineAccountQuota is set to 0.
 - Created t2-rglover (workstation admin) and rglover (standard user). T0 accounts are not used on workstations.
+
 **Why:** RDP to WIN11-CLIENT as t0-rglover was blocked by Protected Users (NTLM from a non-domain laptop). That's the intended outcome under tiering, so access goes through Tier 2 instead.
+
 **Verified:** certsvc is running on CA01, the delta CRL returns HTTP 200 over pki.ad.rwglover.com, and WIN11-CLIENT is joined to the domain.
 
 ## 012 – WireGuard remote access
+
 **Date:** 2026-12-01
-**Context:** Admin access was limited to the house through per-device WAN rules and static routes, and that doesn't work for devices that can't add routes (Android tablet).
+
+**Context:** Admin access was limited to the house through per-device WAN rules and static routes [006], and that doesn't work for devices that can't add routes (Android tablet).
+
 **Decision:**
 - WireGuard on pfSense (tun_wg0, UDP 51820), with tunnel network 172.20.99.0/24 and one /32 per device (phone .2, tablet .3).
 - Split tunnel: clients route only 172.20.0.0/16 through the VPN and use DC01 (172.20.20.10) for DNS.
-- Dynamic DNS: REDACTED-DDNS-NAME, updated by pfSense through a custom DuckDNS URL. The registrar's API isn't available for this account.
+- Dynamic DNS: a DuckDNS name, updated by pfSense through a custom DuckDNS URL. The registrar's DNS API isn't available for this account.
 - Firewall: WAN allows UDP 51820 to the WAN address, and the WireGuard interface allows 172.20.99.0/24 → 172.20.0.0/16.
-**Pending:** upstream router port forward of UDP 51820 to pfSense (FW01-WAN-IP), which needs the upstream router owner's admin access. Until then, clients use endpoint FW01-WAN-IP:51820 at home.
-**Verified:** On home Wi-Fi, the tablet connected through the tunnel and loaded the Proxmox web interface (172.20.10.10:8006).
+
+**Why:** One VPN replaces per-device rules and routes, works on any device with a WireGuard client, and can work off-site once the port is forwarded.
+
+**Verified:** On home Wi-Fi, the tablet connected through the tunnel and loaded the Proxmox web interface (172.20.10.10:8006). Pending: a UDP 51820 port forward to pfSense on the upstream router, which needs its owner's admin access. Until then, clients use pfSense's WAN address as the endpoint at home, and off-site access goes through Tailscale on one workstation [014].
 
 ## 013 – Certificate templates, autoenrollment and LDAPS
+
 **Date:** 2026-12-01
+
 **Context:** The two-tier PKI was issuing, but nothing in the domain was using it yet.
+
 **Decision:**
 - Published on CA01: Kerberos Authentication (DCs), Workstation Authentication (Domain Computers granted AutoEnrollment), Web Server (manual requests for web interfaces).
 - GPO "PKI - Certificate Autoenrollment" linked at the domain root (AEPolicy 7: enroll, renew, update).
 - pfSense: CLIENTS → CA01 allowed on TCP 135 and 49152–65535 (alias CA_RPC) for enrollment, in addition to TCP 80 for CRLs.
+- Fixed during the rollout: WIN11-CLIENT didn't enroll at first. Enrollment uses RPC to the CA, which the CLIENTS rules blocked; only HTTP had been allowed. The CA_RPC rule is the fix.
+
 **Why:** LDAPS is a prerequisite for Keycloak federation, and autoenrollment keeps machine certificates issued and renewed without manual work.
-**Issue found:** WIN11-CLIENT didn't enroll. Enrollment uses RPC to the CA, which the CLIENTS rules blocked; only HTTP had been allowed.
+
 **Verified:** DC01 and CA01 auto-enrolled. A TLS handshake to dc01.ad.rwglover.com:636 from CA01 validated the full chain over TLS 1.3. WIN11-CLIENT enrollment is pending a recheck.
 
 ## 014 – RWGCMD01 management workstation and Tailscale
+
 **Date:** 2026-12-13
+
 **Context:** WIN11-CLIENT, a physical Dell XPS, became the main machine for managing the lab. AGENT01 is moving from its laptop into a VM. Off-site access was still blocked because the upstream router can't forward UDP 51820.
+
 **Decision:**
-- Renamed WIN11-CLIENT to RWGCMD01. Its switch port moves from VLAN 30 to the Management LAN with a DHCP reservation.
+- Renamed WIN11-CLIENT to RWGCMD01. It stays a standalone (workgroup) machine, like AGENT01, and trusts the lab PKI by a one-time import of the CA chain (`certutil -ca.chain`). Its switch port moves from VLAN 30 to the Management LAN with a DHCP static mapping at 172.20.10.20.
 - Built with `scripts/Initialize-RWGCMD01.ps1`: admin tools via winget, SSH key and host aliases, Remote Desktop with NLA.
 - Tailscale on RWGCMD01 for off-site Remote Desktop. No subnet router or exit node. The RDP firewall rule only allows 100.64.0.0/10 (Tailscale) and 172.20.0.0/16 (lab).
 - RSAT stays off this workstation (opt-in `-IncludeRsat` switch only). Tier 0 tools go on MGMT01 [007].
-**Why:** Tailscale makes an outbound connection, so it works without any change to the upstream router. Limiting it to one workstation keeps a remote device from reaching the whole lab.
-**Verified:** Pending: first script run, Tailscale connection and VLAN move.
+
+**Why:** It manages pfSense and Proxmox, which don't need AD, and it is reachable from off-site, so it should cache no domain credentials. A domain test client can come back as a VM. Tailscale makes an outbound connection, so it works without any change to the upstream router. Limiting it to one workstation keeps a remote device from reaching the whole lab.
+
+**Verified:** 2026-12-15: on the Management LAN at 172.20.10.20 (static mapping; this also cleared an address clash at .25). CA chain imported, and the pfSense and Proxmox web interfaces load as secure with their CA01 certificates. Pending: first script run and Tailscale connection.
 
 ## 015 – SSH key logon for Tier 0 (temporary)
+
 **Date:** 2026-12-14
+
 **Context:** Tier 0 work on DC01 and CA01 is done over SSH as t0-rglover, which meant typing the Domain Admin password for every session. The Tier 0 management VM (MGMT01) that should be the source of those sessions isn't built yet.
+
 **Decision:**
 - Installed the public half of RWGCMD01's passphrase-protected ed25519 key (created by `scripts/Initialize-RWGCMD01.ps1` [014]) in `%ProgramData%\ssh\administrators_authorized_keys` on DC01 and CA01. That's the file OpenSSH on Windows uses for members of the local Administrators group.
 - Added `dc01` and `ca01` aliases to RWGCMD01's SSH client config, logging in as t0-rglover.
-**Trade-off:** Until MGMT01 exists, RWGCMD01 is acting as a Tier 0 device, which the tier model [007] doesn't allow. It's reachable from off-site over Remote Desktop through Tailscale [014], so whoever controls it and knows the key's passphrase can reach Domain Admin. Because the key sits in the shared administrators file, it's accepted for any administrator account on those servers, not only t0-rglover. Key logons also don't use NTLM, so Protected Users may not restrict them the way it blocked RDP in [011]. The Tier 0 logon restrictions have to be tested against SSH key logons, not just interactive sign-ins.
-**Planned replacement:** Build MGMT01, generate a Tier 0 key there, then remove RWGCMD01's key from both servers' `administrators_authorized_keys`.
+- Planned replacement: build MGMT01, generate a Tier 0 key there, then remove RWGCMD01's key from both servers' `administrators_authorized_keys`.
+
+**Why:** It stops the Domain Admin password being typed for every session until MGMT01 exists. Trade-off: until then, RWGCMD01 is acting as a Tier 0 device, which the tier model [007] doesn't allow. It's reachable from off-site over Remote Desktop through Tailscale [014], so whoever controls it and knows the key's passphrase can reach Domain Admin. Because the key sits in the shared administrators file, it's accepted for any administrator account on those servers, not only t0-rglover. Key logons also don't use NTLM, so Protected Users may not restrict them the way it blocked RDP in [011]. The Tier 0 logon restrictions have to be tested against SSH key logons, not just interactive sign-ins.
+
 **Verified:** `ssh -o BatchMode=yes` to DC01 and CA01 returned each server's hostname without a password prompt.
+
+## 016 – Lab ops portal on the Management LAN
+
+**Date:** 2026-12-16
+
+**Context:** A plan drafted with another AI put a status dashboard in the DMZ, with rules from the DMZ to pve01 on TCP 8006 and to CA01. It also assumed Keycloak already existed.
+
+**Decision:**
+- The portal (`portal/`) runs on ops01, a small Debian LXC on the Management LAN (172.20.10.30), not in the DMZ.
+- It is read-only: a Proxmox API token with PVEAuditor, CRLs over HTTP from CA01, and certificate expiry read from TLS handshakes.
+- Caddy terminates TLS with a CA01 Web Server certificate and requires basic auth. The app listens on 127.0.0.1 only. oauth2-proxy with Keycloak replaces basic auth once Keycloak is built.
+- It tracks the root CRL (republish by 29 May 2027) as well as the issuing CA's base and delta CRLs.
+
+**Why:** The DMZ is for internet-facing services and may reach DC01 on TCP 636 only [009]. An admin page that reads the hypervisor is internal, and on the Management LAN it needs no new firewall path into pve01.
+
+**Verified:** 2026-12-16: deployed on ops01 (container 110, Debian 13, 512 MB) and reached at https://ops01.lab.rwglover.com from RWGCMD01 with a trusted CA01 certificate. Without a login Caddy returns 401. All checks show green: root, base and delta CRLs, the fw01, pve01 and LDAPS certificates, and Proxmox through the read-only token. ops01 reached CA01 on TCP 80 with no new rule. The live root CRL's nextUpdate is 1 June 2027 15:12 UTC. The CSR was pulled through a temporary SERVERS → ops01 TCP 8000 rule ("TEMP CSR pull - delete"), which was deleted on 2026-12-17.
+
+## 017 – Proxmox backups and restore testing
+
+**Date:** 2026-12-16
+
+**Context:** Every VM lives on pve01's one disk. The only backup is a manual vzdump of DC01 and CA01 to `local` (2026-12-15), on that same disk and never restored. Four spare 1 TB 2.5" SATA drives are waiting for a USB dock or NAS.
+
+**Decision:**
+- Drive 1 becomes Proxmox directory storage `backup1` (ext4, `is_mountpoint`), holding backups only. Retention: 7 daily, 4 weekly, 3 monthly.
+- Nightly job at 02:00 for DC01 (101), CA01 (102) and MGMT01 (104): snapshot mode, zstd.
+- ROOTCA01 (103) stays out of the nightly job. It gets a manual stop-mode backup, marked protected, after every power-on, on both drives.
+- Drive 2 (`backup2`) gets a separate monthly backup and is kept unplugged, for a 3-2-1 copy.
+- Restore test every 3 months: restore DC01 to VM 901 with `link_down=1`, check AD services and SYSVOL in the console, then destroy it.
+- Steps: [runbooks/proxmox-backup.md](runbooks/proxmox-backup.md).
+
+**Why:** A backup on the VM disk doesn't survive a disk failure, and an untested backup is a guess. The offline root changes only when powered on, so nightly copies would add nothing but more copies of its key. A restored DC on the live VLAN would clash with DC01, so the test copy never gets a network link. Trade-off: vzdump files on a directory store aren't encrypted, so the drives hold Tier 0 secrets (`ntds.dit`, CA keys) and are handled as Tier 0 hardware. Without the QEMU guest agent the backups are crash-consistent, not VSS-consistent.
+
+**Verified:** Pending: the drives aren't connected yet. A DC01 restore test can run now from the 2026-12-15 backup on `local`.
+
+## 018 – Off-site DC02 on Vultr (planned)
+
+**Date:** 2026-12-16
+
+**Context:** DC01 is the only domain controller, and its only backups sit on the same hypervisor. The upstream router accepts no inbound connections, so a cloud site has to be reached by a tunnel the lab starts itself. The earlier plan put a second DC in AWS; Vultr is cheaper for one small Windows VM.
+
+**Decision:**
+- A small Debian gateway, gw01, on Vultr: WireGuard endpoint and an append-only restic REST server on its own block storage volume.
+- fw01 starts a site-to-site WireGuard tunnel outbound to gw01 (tun_wg1, tunnel 172.20.98.0/24, persistent keepalive), so the site needs no inbound connection from the internet.
+- DC02 (Windows Server 2025 Core), a second writable DC for ad.rwglover.com, in the Vultr VPC lab-vpc (172.31.20.0/24) with no public interface. AD site VULTR, site link HOME-VULTR at cost 100 and 15-minute replication.
+- DC02 installs from an uploaded Windows Server 2025 evaluation ISO with the VirtIO drivers added, because the forest functional level is Windows2025Forest and Vultr's own images stop at Server 2022.
+- Off-site backups of AD are a separate decision [020]. A replica is not a backup, so both exist.
+- DC02 and gw01 are Tier 0 (gw01 holds AD backups and routes to DC02). The Vultr account uses MFA, and DC02 is never restored from a provider snapshot (USN rollback). It is rebuilt and re-promoted instead.
+- The VPC sits inside the 172.31.0.0/16 cloud reservation [001], so lab-wide rules for 172.20.0.0/16 don't reach DC02 by accident.
+- Firewall on tun_wg1, opened one flow at a time like the VLANs [004]:
+  - DC02 ↔ DC01: AD replication only (TCP/UDP 53, 88, 464; TCP 135, 389, 445, 636, 3268–3269; RPC on a fixed NTDS port rather than the whole dynamic range).
+  - DC01 → gw01: the restic REST port only.
+  - gw01's own address → lab: nothing.
+  - WireGuard admin peers (172.20.99.0/24) → 172.31.20.0/24: blocked. DC02 is administered from MGMT01.
+
+**Why:** It removes the single-DC risk and gives an off-site copy of AD without any change to the upstream router. A Linux gateway keeps the cloud DC off the internet entirely.
+
+**Verified:** 2026-12-19: gw01 is built (Debian 12, VPC address 172.31.20.3) and the tunnel from fw01's tun_wg1 is up with a WireGuard handshake. The repo's `cloud/gw01/nftables.conf` is live on gw01, so SSH to it works only through the tunnel, and Vultr MFA is enforced. The DC02 install ISO is uploaded. Pending: DC02 itself and the replication rules.
+
+## 019 – Security monitoring: Wazuh plus a small responder (planned)
+
+**Date:** 2026-12-16
+
+**Context:** The lab has no central view of security events, and ransomware on a workstation could reach file shares and backups. A fully custom agent and collector ("Sentinel") was specified first, and Wazuh was set aside because its indexer needs 8 GB of RAM.
+
+**Decision:**
+- Wazuh all-in-one on one VM in SERVERS (Ubuntu 24.04, 4 vCPU, 8 GB RAM, about 60 GB on the main SSD, 30-day retention), after pve01 moves to 32 GB. It collects from Tier 0 hosts, so it is managed as Tier 0.
+- Sysmon and an audit policy GPO feed it from Windows hosts. New flows: agents → Wazuh on TCP 1514–1515, from SERVERS, CLIENTS and the Management LAN. DMZ hosts are not enrolled, because the DMZ may reach DC01 on TCP 636 only [009]; WEB-01 sends syslog another way or not at all until a separate decision.
+- Active response is disabled on Tier 0 agents (DC01, CA01, ROOTCA01, MGMT01, DC02); they are observe-only.
+- A small Sentinel responder handles containment, and it knows the tiers: Tier 0 hosts are never touched, and isolation only happens to Tier 1 and 2 hosts, through a pfSense quarantine alias and a Proxmox token scoped to their pool. Those credentials are set up by hand, held only by the responder, and never given to an AI agent.
+
+**Why:** Wazuh covers collection, rules and dashboards, so the custom code shrinks to the part that's specific to this lab. Keeping automated actions off Tier 0 means a bad rule can't take down AD or the PKI.
+
+**Verified:** Not built. Starts after scheduled backups with a tested restore.
+
+## 020 – Off-site AD backups to gw01 in Vultr (planned)
+
+**Date:** 2026-12-16
+
+**Context:** DC01 is the only domain controller, and the only copy of AD lives on pve01. A second DC (DC02) is planned in Vultr, but a second DC isn't a backup: a bad delete or ransomware replicates to it within minutes.
+
+**Decision:**
+- gw01, a small Debian VPS in Vultr, ends a WireGuard tunnel that fw01 starts (172.20.98.0/24: fw01 .1, gw01 .2). fw01 dials out because the upstream router has no port forwards.
+- DC01 writes a nightly system-state backup with wbadmin to a second local disk (E:), keeping 7 versions. `scripts/Backup-SystemStateOffsite.ps1` then sends it with restic to rest-server on gw01 (daily 03:30, after the 02:00 vzdump job in [017]), which listens on the tunnel address only and runs `--append-only --private-repos`. `scripts/Install-OffsiteBackup.ps1` sets this up on DC01 (dry run by default).
+- restic encrypts before upload. The repository password lives on DC01 (SYSTEM and Administrators only) and in the password manager, never on gw01. Pruning runs on gw01 with the password typed by hand (`cloud/gw01/README.md`).
+- gw01 and the backups are Tier 0: they hold a copy of the AD database.
+- The Vultr VPC (lab-vpc) is 172.31.20.0/24, inside the 172.31.0.0/16 cloud reservation, so lab-wide rules for 172.20.0.0/16 don't reach DC02 by accident. Every path to it is opened one rule at a time.
+
+**Why:** Append-only means a compromised DC01 can add backups but not delete them. Encrypting on DC01 means a compromised gw01 or Vultr account can't read them. Pinned, SHA-256-checked releases keep the tools reproducible.
+
+**Verified:** Tested in a sandbox with restic 0.20.0 and rest-server 0.15.0: init, backup and a 5% data check succeed, `forget --prune` is refused by the append-only server, a wrong repository password returns exit 12, and another user's path is refused. 2026-12-19: gw01 and the tunnel are up [018], and its block storage volume is mounted at `/srv/backup`. Pending: rest-server on gw01 and the backup job on DC01.
+
+## 021 – fw01 sends DNS upstream over TLS
+
+**Date:** 2026-12-19
+
+**Context:** When rwglover.com moved its DNS to Cloudflare, fw01's resolver (Unbound) answered "server failed" for it, and a restart didn't help. The upstream residential router intercepts plain DNS on port 53, even queries sent to public resolvers, and answers any rwglover.com name with its own address. Lab clients that use fw01 couldn't reach the public site.
+
+**Decision:** Unbound on fw01 runs in forwarding mode and sends every query to Cloudflare (1.1.1.1 and 1.0.0.1, TLS hostname `cloudflare-dns.com`) over DNS over TLS on port 853. This replaces the plain upstream servers in [008]. Local answers are unchanged: host overrides for `lab.rwglover.com` and the domain override for `ad.rwglover.com` to DC01 are still answered inside the lab.
+
+**Why:** The upstream router can't read or rewrite encrypted queries, and nobody here administers it, so its interception can't be turned off. TLS also checks that the answers really come from Cloudflare.
+
+**Verified:** 2026-12-19: before the change, `nslookup rwglover.com` through fw01 returned "Server failed" and a query to 1.1.1.1 came back with the router's fake answer. After the change, the site loads from the lab and fw01's DNS Lookup returns Cloudflare addresses.

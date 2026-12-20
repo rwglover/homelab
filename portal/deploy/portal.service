@@ -1,0 +1,29 @@
+# /etc/systemd/system/portal.service on ops01
+[Unit]
+Description=RWG lab ops portal
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=portal
+Group=portal
+WorkingDirectory=/opt/portal
+EnvironmentFile=/etc/portal/portal.env
+# 127.0.0.1 only: the only way in is through Caddy's login.
+ExecStart=/opt/portal/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-server-header
+Restart=on-failure
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target
