@@ -27,7 +27,7 @@ flowchart LR
 | **Remote access** | WireGuard on pfSense with per-device peers and dynamic DNS. Tailscale on the management workstation for off-site Remote Desktop, since the upstream router can't forward ports. |
 | **DNS** | fw01 forwards upstream queries over DNS over TLS, because the upstream router intercepts and rewrites plain DNS [021]. |
 | **Cloud site** | Site-to-site WireGuard that fw01 starts outbound to gw01 on Vultr, with gw01's nftables ruleset kept in this repo [018]. |
-| **Endpoint** | Domain-joined Windows 11 client that autoenrolled its machine certificate (since repurposed as the standalone management workstation). |
+| **Endpoint** | Domain-joined Windows 11 client, since repurposed as the standalone management workstation, which trusts the lab PKI by importing the CA chain. A domain test client VM will confirm workstation autoenrollment. |
 | **Automation host** | Non-domain-joined jump host with key-based SSH into scoped accounts, no Tier 0 credentials. |
 | **Ops portal** | [`portal/`](portal/README.md): FastAPI + HTMX page showing CRL and certificate expiry and Proxmox health, with read-only credentials only. Tested in CI and running on ops01. |
 
