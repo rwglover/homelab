@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -89,6 +89,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "certs": certs,
             "pve": pve,
         }
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon() -> FileResponse:
+        # Browsers ask for /favicon.ico on their own; a PNG works there.
+        return FileResponse(HERE / "static" / "favicon-32.png", media_type="image/png")
 
     @app.get("/healthz")
     async def healthz() -> dict:

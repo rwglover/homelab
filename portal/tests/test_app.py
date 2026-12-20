@@ -115,3 +115,12 @@ def test_fonts_are_local(client):
     assert "fonts.googleapis" not in css and "fonts.gstatic" not in css
     r = client.get("/static/fonts/ibm-plex-sans-latin-400-normal.woff2")
     assert r.status_code == 200 and len(r.content) > 1000
+
+
+def test_favicon(client):
+    html = client.get("/").text
+    assert 'rel="icon" href="/static/favicon.svg"' in html
+    assert client.get("/static/favicon.svg").status_code == 200
+    r = client.get("/favicon.ico")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert client.get("/static/apple-touch-icon.png").status_code == 200
