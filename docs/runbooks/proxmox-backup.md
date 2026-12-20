@@ -252,7 +252,7 @@ Good: it prints `901 removed`, and `qm list` no longer shows 901.
 
 **Repeat Part 4 every 3 months**, and after any big AD change.
 
-> **If a second DC is ever added** (a cloud DC02 is being planned), a DC01 image restore is no longer a harmless test of a lone DC. Restoring an old image of a DC that has replication partners can cause a USN rollback. Keep the link down for tests, and recover a broken DC by rebuilding it and letting it replicate from DC02, not by rolling back the image.
+> **If a second DC is ever added** (DC02 on Vultr is being built [018](../decisions.md)), a DC01 image restore is no longer a harmless test of a lone DC. Restoring an old image of a DC that has replication partners can cause a USN rollback. Keep the link down for tests, and recover a broken DC by rebuilding it and letting it replicate from DC02, not by rolling back the image.
 
 ---
 
@@ -300,5 +300,5 @@ The 2026-12-15 interim backups of 101 and 102 on `local` sit on the same disk as
 
 - **QEMU guest agent** on the Windows VMs, so snapshot backups freeze the file system through VSS. Today the backups are crash-consistent, which AD and the CA database survive, but VSS is cleaner. Check with `qm config 101 | grep agent`.
 - **Alerts:** a failed backup should show up in monitoring (Phase 3) or the ops portal.
-- **Off-site AD backups:** planned separately with a possible cloud DC02, not covered by this runbook.
+- **Off-site AD backups:** covered by decision [020](../decisions.md) and `cloud/gw01/README.md`, not this runbook.
 - **Proxmox Backup Server** if a NAS arrives: deduplication and client-side encryption. A bigger change, so it gets its own decision.

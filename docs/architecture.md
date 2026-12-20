@@ -26,12 +26,12 @@ This document explains how the lab is put together and why. Each major choice ha
 | Remote access | WireGuard on pfSense; Tailscale on the management workstation only |
 | Ops portal | FastAPI + HTMX behind Caddy on ops01, read-only [016] |
 | Web (planned) | Debian, nginx, Keycloak federated to AD over LDAPS [009] |
-| Cloud site (planned) | Vultr: Debian gateway gw01 and DC02, reached by outbound WireGuard [018] |
+| Cloud site | Vultr: Debian gateway gw01 (built) and DC02 (being built), reached by outbound WireGuard [018] |
 | Security monitoring (planned) | Wazuh all-in-one plus a small tier-aware responder [019] |
 
 ## Firewall and segmentation
 
-The lab uses 172.20.0.0/16, carved into one /24 per zone (the third octet matches the VLAN ID). The planned Vultr tunnel uses 172.20.98.0/24. 172.31.0.0/16 is held back for cloud networks: the Vultr VPC is 172.31.20.0/24, so lab-wide rules for 172.20.0.0/16 never reach DC02 by accident. Its firewall rules are opened one flow at a time, and admin VPN peers can't reach it [018]. Diagram and address plan: [network-diagram.md](network-diagram.md).
+The lab uses 172.20.0.0/16, carved into one /24 per zone (the third octet matches the VLAN ID). The Vultr tunnel uses 172.20.98.0/24. 172.31.0.0/16 is held back for cloud networks: the Vultr VPC is 172.31.20.0/24, so lab-wide rules for 172.20.0.0/16 never reach DC02 by accident. Its firewall rules are opened one flow at a time, and admin VPN peers can't reach it [018]. Diagram and address plan: [network-diagram.md](network-diagram.md).
 
 | Zone | Contents | Policy |
 |---|---|---|
@@ -39,14 +39,14 @@ The lab uses 172.20.0.0/16, carved into one /24 per zone (the third octet matche
 | VLAN 20 SERVERS | DC01, CA01, ROOTCA01, MGMT01 | Reached only on the ports each service needs |
 | VLAN 30 CLIENTS | Domain workstations | Can reach AD/DNS and the CA's enrollment and revocation endpoints |
 | VLAN 40 DMZ | WEB-01 (planned) | Outbound to DC01 on TCP 636 (LDAPS) only |
-| Cloud (planned) | gw01, DC02 | Site-to-site tunnel started by fw01; DC02 has no public interface |
+| Cloud | gw01 (built), DC02 (being built) | Site-to-site tunnel started by fw01; DC02 has no public interface |
 
 Inter-VLAN traffic to private ranges is **blocked by default** and opened one flow at a time [004]. Examples:
 
 - CLIENTS to CA01: TCP 80 for CRL and AIA downloads, plus a `CA_RPC` alias (TCP 135 and 49152 to 65535) for certificate enrollment. Enrollment uses RPC, not HTTP, which is easy to miss when writing the rules.
 - DMZ to DC01: TCP 636 only, so a compromised web server can bind to LDAPS but nothing else (planned).
 
-DNS: fw01's resolver serves the lab and forwards the AD zone to DC01 with a domain override [008]. The firewall's own hostname is deliberately outside the AD domain, so name resolution for the firewall doesn't depend on the domain controller being up.
+DNS: fw01's resolver serves the lab and forwards the AD zone to DC01 with a domain override [008]. Everything else goes to Cloudflare over DNS over TLS, because the upstream router intercepts and rewrites plain DNS [021]. The firewall's own hostname is deliberately outside the AD domain, so name resolution for the firewall doesn't depend on the domain controller being up.
 
 ## Identity: Active Directory
 
@@ -81,7 +81,7 @@ flowchart TB
 
 - **Two tiers** [010, 011]. The root CA lives on a VM that stays powered off. It is started only to sign the issuing CA's certificate or republish its CRL. The issuing CA is an enterprise CA joined to the domain.
 - **Revocation** is published over HTTP (CRL and AIA) on an internal name, so any client can check it. IIS on CA01 serves it from a `/CertEnroll` virtual directory that maps to `C:\PKI`, not the default `CertSrv\CertEnroll` folder, so files meant for download go in `C:\PKI`.
-- **Web UIs:** the pfSense and Proxmox web interfaces use Web Server certificates issued by CA01 (fw01.lab.rwglover.com and pve01.lab.rwglover.com, with their IPs as SANs), replacing their self-signed defaults, so browsers that trust the lab root show them as secure. The CSRs were made on each appliance, so the private keys never left them. ops01 will get one the same way.
+- **Web UIs:** the pfSense and Proxmox web interfaces use Web Server certificates issued by CA01 (fw01.lab.rwglover.com and pve01.lab.rwglover.com, with their IPs as SANs), replacing their self-signed defaults, so browsers that trust the lab root show them as secure. The CSRs were made on each appliance, so the private keys never left them. ops01's portal certificate was issued the same way [016].
 - **Autoenrollment** [013] is driven by a domain-level GPO, and the Windows 11 client enrolled its Workstation certificate without any manual step.
 - **LDAPS** on DC01 uses a CA-issued certificate. Verified with a TLS 1.3 handshake from CA01.
 - **Known maintenance date:** republish the root CRL before **29 May 2027** (the live CRL's hard expiry, its nextUpdate, is 1 June 2027). The root has to be brought online and the CRL republished before then, or certificate validation fails lab-wide. The ops portal warns at 60 days and goes red at 30, and it watches the issuing CA's base (weekly) and delta (daily) CRLs and the web UI and LDAPS certificates too.
@@ -110,9 +110,9 @@ A dedicated laptop runs automation against the lab, including an AI assistant th
 - Caddy terminates TLS with a CA01 certificate and asks for basic auth; the app listens on 127.0.0.1 only. When Keycloak exists, oauth2-proxy replaces basic auth.
 - Tests build their own throwaway CAs, CRLs and TLS listener, so CI runs them with no lab access.
 
-## Off-site domain controller (planned)
+## Off-site domain controller (being built)
 
-DC01 is a single point of failure, and the hypervisor's own disk is no place for its only backup. The plan [018] adds a small cloud site on Vultr:
+DC01 is a single point of failure, and the hypervisor's own disk is no place for its only backup. The plan [018] adds a small cloud site on Vultr. As of 2026-12-19, gw01 and the tunnel are up; DC02 and the backup service are next.
 
 ```mermaid
 flowchart LR
@@ -146,9 +146,9 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Single domain controller | AD and lab DNS go down with DC01 | Backups now; DC02 on Vultr next [018] |
-| Root CRL expiry (May 2027) | Lab-wide certificate failures | Calendar reminder now, automated check planned |
+| Root CRL expiry (May 2027) | Lab-wide certificate failures | Ops portal warns at 60 days and goes red at 30 [016]; republish by 29 May 2027 |
 | Evaluation licenses | VMs stop working when they lapse | Expiry tracked; check with `slmgr /dlv` |
-| Upstream router not under my control | Blocks off-site VPN and public website | Overlay VPN fallback; documented dependency |
+| Upstream router not under my control | Blocks off-site VPN and public website, and rewrites plain DNS | Outbound-only designs (Tailscale, fw01 → gw01 tunnel), DNS over TLS [021]; documented dependency |
 | Single hypervisor, 24 GB RAM | No HA, limited headroom | Core editions, right-sized VMs, backups; 32 GB upgrade planned |
 | Backups on the same disk as the VMs | One disk failure loses VMs and backups together | Dedicated backup drive and offline copy [017], off-site copy [020] |
 | A domain controller in someone else's cloud | Tier 0 exposure outside the house | No public interface, MFA on the account, tunnel to the lab only, never restored from snapshot |
