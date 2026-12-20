@@ -2,7 +2,7 @@
 
 gw01 is a small Debian VPS in Vultr. It ends the WireGuard tunnel from fw01, routes the lab to DC02 on the Vultr VPC, and stores DC01's encrypted system-state backups in an append-only restic repository. See decision 020 in `docs/decisions.md`.
 
-Nothing here is deployed yet.
+Status (2026-12-19): gw01 is built, the tunnel from fw01 is up, `nftables.conf` is live and the block storage volume is mounted at `/srv/backup` (Order steps 1 to 3). rest-server and the DC01 backup job (steps 4 to 7) are next.
 
 | File | Goes to | What it does |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Homelab: a small enterprise on one Proxmox host
 
-A self-hosted lab built to practise systems administration the way it's done at work: a segmented network behind its own firewall, Active Directory with tiered administration, a two-tier PKI with autoenrollment and LDAPS, VPN remote access, and a read-only ops portal that watches for what's about to expire. An off-site domain controller in the cloud is the next big piece. Every significant choice is written down in [docs/decisions.md](docs/decisions.md), and the automation lives in this repo.
+A self-hosted lab built to practise systems administration the way it's done at work: a segmented network behind its own firewall, Active Directory with tiered administration, a two-tier PKI with autoenrollment and LDAPS, VPN remote access, and a read-only ops portal that watches for what's about to expire. An off-site domain controller in the cloud is the next big piece: its gateway and tunnel are up, and the DC itself is being built. Every significant choice is written down in [docs/decisions.md](docs/decisions.md), and the automation lives in this repo.
 
 **Start here:** [Architecture](docs/architecture.md) · [Network diagram](docs/network-diagram.md) · [Decision log](docs/decisions.md)
 
@@ -13,7 +13,7 @@ flowchart LR
     fw --> sv["Servers<br/>AD DS, AD CS"]
     fw --> cl["Clients<br/>domain workstations"]
     fw --> dz["DMZ<br/>web + SSO (planned)"]
-    fw -. "outbound WireGuard<br/>(planned)" .-> cloud["Vultr<br/>gw01 + DC02"]
+    fw -. "outbound WireGuard" .-> cloud["Vultr<br/>gw01 + DC02 (building)"]
 ```
 
 ## What's built
@@ -25,9 +25,11 @@ flowchart LR
 | **Tiered admin** | Separate Tier 0, 1 and 2 admin accounts per person, Tier 0 in Protected Users, no RSAT on workstations. |
 | **PKI** | Offline root CA and an enterprise issuing CA. Kerberos, Workstation and Web Server templates. GPO-driven autoenrollment. HTTP CRL/AIA. LDAPS verified with TLS 1.3. The pfSense and Proxmox web UIs use CA01-issued certificates instead of self-signed ones. |
 | **Remote access** | WireGuard on pfSense with per-device peers and dynamic DNS. Tailscale on the management workstation for off-site Remote Desktop, since the upstream router can't forward ports. |
+| **DNS** | fw01 forwards upstream queries over DNS over TLS, because the upstream router intercepts and rewrites plain DNS [021]. |
+| **Cloud site** | Site-to-site WireGuard that fw01 starts outbound to gw01 on Vultr, with gw01's nftables ruleset kept in this repo [018]. |
 | **Endpoint** | Domain-joined Windows 11 client that autoenrolled its machine certificate (since repurposed as the standalone management workstation). |
 | **Automation host** | Non-domain-joined jump host with key-based SSH into scoped accounts, no Tier 0 credentials. |
-| **Ops portal** | [`portal/`](portal/README.md): FastAPI + HTMX page showing CRL and certificate expiry and Proxmox health, with read-only credentials only. Tested in CI, not deployed yet. |
+| **Ops portal** | [`portal/`](portal/README.md): FastAPI + HTMX page showing CRL and certificate expiry and Proxmox health, with read-only credentials only. Tested in CI and running on ops01. |
 
 ## Hardware
 
@@ -53,8 +55,8 @@ flowchart LR
 | MGMT01 | Tier 0 management VM *(being built)* | Windows Server 2025 | Servers |
 | WEB-01 | Web server and SSO *(planned)* | Debian, nginx, Keycloak | DMZ |
 | Wazuh | Security monitoring *(planned)* | Ubuntu 24.04 | Servers |
-| gw01 | Cloud WireGuard gateway and backup target *(planned)* | Debian 12 on Vultr | Cloud |
-| DC02 | Second domain controller, off-site *(planned)* | Windows Server 2025 Core on Vultr | Cloud VPC, no public IP |
+| gw01 | Cloud WireGuard gateway and backup target | Debian 12 on Vultr | Cloud, tunnel 172.20.98.2 |
+| DC02 | Second domain controller, off-site *(being built)* | Windows Server 2025 Core on Vultr | Cloud VPC, no public IP |
 
 ## Repository layout
 
@@ -80,9 +82,11 @@ CLAUDE.md              rules for AI agents working in this repo
 - [x] WireGuard (in-house)
 - [x] Domain-joined Windows 11 client
 - [x] CA-issued certificates on the firewall and hypervisor web UIs
-- [x] Ops portal code with CI (deploy to ops01 next)
+- [x] Ops portal with CI, running on ops01 [016]
+- [x] fw01 upstream DNS over TLS [021]
+- [x] gw01 on Vultr and the outbound site-to-site tunnel [018]
 - [ ] Scheduled backups with a tested restore ([runbook](docs/runbooks/proxmox-backup.md), decision 017)
-- [ ] Off-site DC02 on Vultr over an outbound WireGuard tunnel, with off-site AD backups [018, 020]
+- [ ] Off-site DC02 on Vultr, with off-site AD backups to gw01 [018, 020]
 - [ ] Monitoring and alerting (SNMP, syslog, Grafana; DC health, VPN)
 - [ ] Security monitoring: Wazuh with a tier-aware containment responder [019]
 - [ ] Tier logon restrictions and the Tier 0 management VM

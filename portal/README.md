@@ -6,7 +6,7 @@ One read-only page that answers "is anything in the lab about to break?":
 - **TLS certificates**: expiry of the fw01 and pve01 web UIs and DC01's LDAPS certificate.
 - **Proxmox**: CPU, memory, storage (local and local-lvm), guests, and the result of the last backup job.
 
-Status: code and tests only. **Not deployed yet.**
+Status: running on ops01 since 2026-12-16 (decision 016).
 
 ## Design
 
@@ -37,9 +37,9 @@ uvicorn app.main:app --reload    # http://127.0.0.1:8000 (checks fail off the la
 
 Tests build their own throwaway CAs, CRLs and a local TLS listener, so they need no lab access.
 
-## Deploy to ops01 (later)
+## Deploy to ops01
 
-Not done yet. The outline, so nothing surprises us on the day:
+Done on 2026-12-16. These are the steps used, for a rebuild:
 
 1. **Proxmox token** (bash on pve01):
    ```bash
