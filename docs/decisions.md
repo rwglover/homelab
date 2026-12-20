@@ -194,3 +194,10 @@
 - The Vultr VPC (lab-vpc) is 172.31.20.0/24, inside the 172.31.0.0/16 cloud reservation, so lab-wide rules for 172.20.0.0/16 don't reach DC02 by accident. Every path to it is opened one rule at a time.
 **Why:** Append-only means a compromised DC01 can add backups but not delete them. Encrypting on DC01 means a compromised gw01 or Vultr account can't read them. Pinned, SHA-256-checked releases keep the tools reproducible.
 **Verified:** Not deployed. Tested in a sandbox with restic 0.20.0 and rest-server 0.15.0: init, backup and a 5% data check succeed, `forget --prune` is refused by the append-only server, a wrong repository password returns exit 12, and another user's path is refused.
+
+## 021 – fw01 sends DNS upstream over TLS
+**Date:** 2026-12-19
+**Context:** When rwglover.com moved its DNS to Cloudflare, fw01's resolver (Unbound) answered "server failed" for it, and a restart didn't help. The upstream residential router intercepts plain DNS on port 53, even queries sent to public resolvers, and answers any rwglover.com name with its own address. Lab clients that use fw01 couldn't reach the public site.
+**Decision:** Unbound on fw01 runs in forwarding mode and sends every query to Cloudflare (1.1.1.1 and 1.0.0.1, TLS hostname `cloudflare-dns.com`) over DNS over TLS on port 853. Local answers are unchanged: host overrides for `lab.rwglover.com` and the domain override for `ad.rwglover.com` to DC01 are still answered inside the lab.
+**Why:** The upstream router can't read or rewrite encrypted queries, and nobody here administers it, so its interception can't be turned off. TLS also checks that the answers really come from Cloudflare.
+**Verified:** 2026-12-19: before the change, `nslookup rwglover.com` through fw01 returned "Server failed" and a query to 1.1.1.1 came back with the router's fake answer. After the change, the site loads from the lab and fw01's DNS Lookup returns Cloudflare addresses.
