@@ -202,7 +202,7 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Why:** LDAPS is a prerequisite for Keycloak federation, and autoenrollment keeps machine certificates issued and renewed without manual work.
 
-**Verified:** DC01 and CA01 auto-enrolled. A TLS handshake to dc01.ad.rwglover.com:636 from CA01 validated the full chain over TLS 1.3. WIN11-CLIENT enrollment is pending a recheck.
+**Verified:** DC01 and CA01 auto-enrolled. A TLS handshake to dc01.ad.rwglover.com:636 from CA01 validated the full chain over TLS 1.3. WIN11-CLIENT was never rechecked: it left the domain when it became the standalone RWGCMD01 [014], which trusts the lab PKI by a manual chain import instead. Workstation autoenrollment gets confirmed when a domain client VM returns to CLIENTS.
 
 ## 014 – RWGCMD01 management workstation and Tailscale
 
