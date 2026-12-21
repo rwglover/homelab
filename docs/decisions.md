@@ -269,7 +269,7 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Verified:** Pending: the drives aren't connected yet. A DC01 restore test can run now from the 2026-12-15 backup on `local`.
 
-## 018 – Off-site DC02 on Vultr (planned)
+## 018 – Off-site DC02 on Vultr
 
 **Date:** 2026-12-16
 
@@ -291,7 +291,7 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Why:** It removes the single-DC risk and gives an off-site copy of AD without any change to the upstream router. A Linux gateway keeps the cloud DC off the internet entirely.
 
-**Verified:** 2026-12-19: gw01 is built (Debian 12, VPC address 172.31.20.3) and the tunnel from fw01's tun_wg1 is up with a WireGuard handshake. The repo's `cloud/gw01/nftables.conf` is live on gw01, so SSH to it works only through the tunnel, and Vultr MFA is enforced. The DC02 install ISO is uploaded. Pending: DC02 itself and the replication rules.
+**Verified:** 2026-12-19: gw01 is built (Debian 12, VPC address 172.31.20.3) and the tunnel from fw01's tun_wg1 is up with a WireGuard handshake. The repo's `cloud/gw01/nftables.conf` is live on gw01, so SSH to it works only through the tunnel, and Vultr MFA is enforced. The DC02 install ISO is uploaded. 2026-12-20: DC02 promoted (DC02.ad.rwglover.com, AD site VULTR, 172.31.20.4 with gateway gw01, public interface disabled), with fw01 aliases and rules on tun_wg1 for the AD replication ports only. `repadmin /replsummary` shows no failures. DC01 now takes time from fw01 (its clock had drifted 65 seconds). fw01's resolver forwards ad.rwglover.com to DC02 as well as DC01. The install ISO was deleted from Vultr afterwards. Pending: a DC01-down failover test.
 
 ## 019 – Security monitoring: Wazuh plus a small responder (planned)
 
@@ -309,7 +309,7 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Verified:** Not built. Starts after scheduled backups with a tested restore.
 
-## 020 – Off-site AD backups to gw01 in Vultr (planned)
+## 020 – Off-site AD backups to gw01 in Vultr
 
 **Date:** 2026-12-16
 
@@ -324,7 +324,7 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Why:** Append-only means a compromised DC01 can add backups but not delete them. Encrypting on DC01 means a compromised gw01 or Vultr account can't read them. Pinned, SHA-256-checked releases keep the tools reproducible.
 
-**Verified:** Tested in a sandbox with restic 0.20.0 and rest-server 0.15.0: init, backup and a 5% data check succeed, `forget --prune` is refused by the append-only server, a wrong repository password returns exit 12, and another user's path is refused. 2026-12-19: gw01 and the tunnel are up [018], and its block storage volume is mounted at `/srv/backup`. Pending: rest-server on gw01 and the backup job on DC01.
+**Verified:** Tested in a sandbox with restic 0.20.0 and rest-server 0.15.0: init, backup and a 5% data check succeed, `forget --prune` is refused by the append-only server, a wrong repository password returns exit 12, and another user's path is refused. 2026-12-19: gw01 and the tunnel are up [018], and its block storage volume is mounted at `/srv/backup`. 2026-12-20: rest-server running on gw01 (an unauthenticated request gets 401). fw01 allows DC01 → 172.20.98.2 on TCP 8000 only. DC01's E: is a separate 40 GB disk that vzdump skips. `Install-OffsiteBackup.ps1 -Commit` created the scheduled task, and the first run uploaded a 10 GiB snapshot, after which `restic check` found no errors. A false warning on the first run (nothing old to delete yet) was fixed in the script. AD Recycle Bin is on, and a test object was deleted and restored. Pending: a restore test of the off-site snapshot.
 
 ## 021 – fw01 sends DNS upstream over TLS
 
@@ -359,3 +359,18 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 **Why:** The tunnel is outbound only, so beta testers can reach the portal without inbound ports on the upstream router, and Cloudflare Access stops strangers before they reach the portal's own sign-in. The DMZ keeps its one path into the lab, TCP 636 to DC01, so a compromised portal can bind to LDAPS but reach nothing else inside. Trade-off: Cloudflare terminates TLS for the public name, so it can see the traffic between the browser and the tunnel.
 
 **Verified:** Not built. Pending: the VM, the pfSense rules, the tunnel and the Access app, then a `systemd-analyze security` score of 2.0 or lower for the portal service.
+
+## 023 – RWGCMD01 moves to the ThinkPad; no separate AGENT01
+
+**Date:** 2026-12-21
+
+**Context:** RWGCMD01 was the old Dell XPS [014], and AGENT01, the ThinkPad jump host, was meant to be rebuilt as a VM. Running two admin workstations, plus a VM that has to earn its memory on pve01, was more than the lab needed. The ThinkPad (16 GB RAM, two NVMe drives) is the better machine.
+
+**Decision:**
+- The ThinkPad becomes RWGCMD01: Windows 11 Pro, standalone (workgroup), wired to the Management LAN with the DHCP static mapping at 172.20.10.20, Tailscale for off-site Remote Desktop as in [014].
+- It takes on AGENT01's role too: it runs automation, including an AI assistant, with key-based SSH and no Tier 0 credentials cached. No AGENT01 VM is built, and the `agent01` SSH alias is removed from `scripts/Initialize-RWGCMD01.ps1`.
+- The Dell XPS leaves the lab's host list. What happens to it is still open.
+
+**Why:** One management workstation is simpler to keep patched and audit, and it saves pve01 the memory of another VM. Trade-off: automation and day-to-day admin now share one machine, so a compromise of RWGCMD01 reaches both. Until MGMT01 exists, its SSH key also reaches DC01 and CA01 [015], so it is treated as Tier 0 until then.
+
+**Verified:** 2026-12-21: hostname RWGCMD01, Lenovo ThinkPad, 16 GB, Windows 11 Pro, in WORKGROUP. Ethernet has 172.20.10.20 from the static mapping, Wi-Fi is disconnected, and Tailscale is up.

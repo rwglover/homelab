@@ -26,7 +26,7 @@ This document explains how the lab is put together and why. Each major choice ha
 | Remote access | WireGuard on pfSense; Tailscale on the management workstation only |
 | Ops portal | FastAPI + HTMX behind Caddy on ops01, read-only [016] |
 | Web (planned) | Debian, nginx, Keycloak federated to AD over LDAPS [009] |
-| Cloud site | Vultr: Debian gateway gw01 (built) and DC02 (being built), reached by outbound WireGuard [018] |
+| Cloud site | Vultr: Debian gateway gw01 and DC02, reached by outbound WireGuard [018] |
 | Security monitoring (planned) | Wazuh all-in-one plus a small tier-aware responder [019] |
 
 ## Firewall and segmentation
@@ -39,7 +39,7 @@ The lab uses 172.20.0.0/16, carved into one /24 per zone (the third octet matche
 | VLAN 20 SERVERS | DC01, CA01, ROOTCA01, MGMT01 | Reached only on the ports each service needs |
 | VLAN 30 CLIENTS | Domain workstations | Can reach AD/DNS and the CA's enrollment and revocation endpoints |
 | VLAN 40 DMZ | WEB-01, change-dev01 (planned) | Outbound to DC01 on TCP 636 (LDAPS) only [022] |
-| Cloud | gw01 (built), DC02 (being built) | Site-to-site tunnel started by fw01; DC02 has no public interface |
+| Cloud | gw01, DC02 | Site-to-site tunnel started by fw01; DC02 has no public interface |
 
 Inter-VLAN traffic to private ranges is **blocked by default** and opened one flow at a time [004]. Examples:
 
@@ -92,13 +92,14 @@ WireGuard runs on fw01 (UDP 51820, tunnel 172.20.99.0/24), with one peer per dev
 
 Status: works from inside the home network. Off-site use needs a UDP 51820 forward on the upstream router, which I don't control yet. Until then, a few devices on the home network reach the lab through temporary per-host WAN rules [006]. Each one needs three things to work (a WAN pass rule, a static route on the device, and a DNS resolver access-list entry), which is a good argument for retiring them in favour of WireGuard. If the upstream forward stays out of reach, the fallback is an outbound-only overlay. Tailscale now runs on RWGCMD01 only (no subnet router or exit node), so a remote device reaches that one workstation over Remote Desktop and nothing else in the lab [014].
 
-## Automation jump host (AGENT01)
+## Management workstation (RWGCMD01)
 
-A dedicated laptop runs automation against the lab, including an AI assistant that executes commands, so admin work doesn't depend on a personal machine. Its design limits the damage if it is ever compromised:
+RWGCMD01 is a ThinkPad that manages the lab and runs automation against it, including an AI assistant that executes commands. It took over the planned AGENT01 jump host's role [023]. Its design limits the damage if it is ever compromised:
 
 - **Not domain-joined**, and holds no Tier 0 credentials.
 - SSH with keys into scoped, per-target accounts on the servers; password SSH disabled where possible; JEA endpoints under evaluation.
-- Wired only (Wi-Fi off), so the firewall is the single path into the lab. Planned: its own VLAN allowing only SSH and HTTPS to named hosts, with its logins logged.
+- Wired only (Wi-Fi off), so the firewall is the single path into the lab. Off-site, it is reached over Tailscale Remote Desktop only [014].
+- Until MGMT01 exists, its SSH key also logs on to DC01 and CA01 [015], so it is treated as a Tier 0 device for now.
 - Everything it runs lives in this repository.
 
 ## Ops portal
@@ -110,15 +111,15 @@ A dedicated laptop runs automation against the lab, including an AI assistant th
 - Caddy terminates TLS with a CA01 certificate and asks for basic auth; the app listens on 127.0.0.1 only. When Keycloak exists, oauth2-proxy replaces basic auth.
 - Tests build their own throwaway CAs, CRLs and TLS listener, so CI runs them with no lab access.
 
-## Off-site domain controller (being built)
+## Off-site domain controller
 
-DC01 is a single point of failure, and the hypervisor's own disk is no place for its only backup. The plan [018] adds a small cloud site on Vultr. As of 2026-12-19, gw01 and the tunnel are up; DC02 and the backup service are next.
+DC01 is a single point of failure, and the hypervisor's own disk is no place for its only backup. A small cloud site on Vultr [018] fixes both. Since 2026-12-20, DC02 replicates with DC01 and the first off-site backup has run [020]. The restore test and a DC01-down failover test are next.
 
 ```mermaid
 flowchart LR
     fw["fw01<br/>tun_wg1 172.20.98.1"] -- "WireGuard, started from home<br/>(keepalive)" --> gw["gw01 (Debian)<br/>172.20.98.2<br/>restic REST server, append-only"]
     gw --- vpc["Vultr VPC lab-vpc<br/>172.31.20.0/24"]
-    vpc --- dc02["DC02<br/>AD DS + DNS<br/>no public interface"]
+    vpc --- dc02["DC02<br/>AD DS + DNS<br/>172.31.20.4, no public interface"]
     dc01["DC01"] -. "AD replication<br/>site link HOME-VULTR" .-> dc02
     dc01 -. "system-state backup" .-> gw
 ```
@@ -135,7 +136,7 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 
 | Area | Current | Planned |
 |---|---|---|
-| Backups | One-off vzdump of DC01 and CA01 to the VM disk (not restore-tested); runbook ready [017] | Nightly backups of DC01, CA01 and MGMT01 to a dedicated 1 TB drive, protected copies of ROOTCA01, monthly offline drive, quarterly DC01 restore test ([runbook](runbooks/proxmox-backup.md)), and off-site system state on gw01 [020] |
+| Backups | One-off vzdump of DC01 and CA01 to the VM disk (not restore-tested); runbook ready [017]. Nightly off-site system state of DC01 to gw01, running since 2026-12-20 [020] | Nightly backups of DC01, CA01 and MGMT01 to a dedicated 1 TB drive, protected copies of ROOTCA01, monthly offline drive, quarterly DC01 restore test ([runbook](runbooks/proxmox-backup.md)), and a tested restore of the off-site copy [020] |
 | Monitoring | Ops portal live on ops01 (`portal/`: CRL, certificate and Proxmox status) [016] | LibreNMS or Zabbix with Grafana, SNMP and syslog. Alerts on DC health, firewall, disk, WireGuard handshakes |
 | Security | Defender on Windows hosts | Wazuh with Sysmon, tier-aware containment [019] |
 | Config as code | PowerShell scripts in Git | VM templates (cloud-init, sysprep), Terraform with the Proxmox provider, Ansible, Pester and PSScriptAnalyzer in GitHub Actions |
@@ -145,7 +146,7 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Single domain controller | AD and lab DNS go down with DC01 | Backups now; DC02 on Vultr next [018] |
+| Single domain controller | AD and lab DNS go down with DC01 | DC02 on Vultr replicates AD, and fw01's resolver forwards the AD zone to DC02 as well as DC01 [018]; DC01-down failover test pending |
 | Root CRL expiry (May 2027) | Lab-wide certificate failures | Ops portal warns at 60 days and goes red at 30 [016]; republish by 29 May 2027 |
 | Evaluation licenses | VMs stop working when they lapse | Expiry tracked; check with `slmgr /dlv` |
 | Upstream router not under my control | Blocks off-site VPN and public website, and rewrites plain DNS | Outbound-only designs (Tailscale, fw01 → gw01 tunnel), DNS over TLS [021]; documented dependency |
