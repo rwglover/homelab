@@ -374,3 +374,21 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 **Why:** One management workstation is simpler to keep patched and audit, and it saves pve01 the memory of another VM. Trade-off: automation and day-to-day admin now share one machine, so a compromise of RWGCMD01 reaches both. Until MGMT01 exists, its SSH key also reaches DC01 and CA01 [015], so it is treated as Tier 0 until then.
 
 **Verified:** 2026-12-21: hostname RWGCMD01, Lenovo ThinkPad, 16 GB, Windows 11 Pro, in WORKGROUP. Ethernet has 172.20.10.20 from the static mapping, Wi-Fi is disconnected, and Tailscale is up. Pending: confirm the SSH key and the dc01 and ca01 aliases [015] are on the ThinkPad, and that the old XPS no longer holds that key.
+
+## 026 – SNMPv3 on fw01 and pve01; the switch gets ping only (planned)
+
+**Date:** 2026-12-21
+
+**Context:** Phase 3 of the roadmap needs fw01, pve01 and the switch polled by the monitoring server, mon01 (Zabbix, 172.20.10.31) [025]. pfSense's built-in SNMP service (`bsnmpd`) supports only v1 and v2c, which send a plain-text community. The Netgear GS308E is a "Plus" switch and has no SNMP agent at all.
+
+**Decision:**
+- fw01 runs the NET-SNMP package with SNMPv3 only, bound to the LAN address (172.20.10.1) on UDP 161. The built-in SNMP service stays off. A LAN rule passes UDP 161 to the firewall from alias `MON01` only.
+- pve01 runs Debian `snmpd` with SNMPv3 only, bound to 172.20.10.10.
+- One read-only user, `monitor`, on both, at authPriv (SHA, AES-128). No v1 or v2c communities anywhere. The passwords live in the password manager and on the devices only, never in Git.
+- The switch is monitored by ICMP ping only. Per-VLAN bandwidth comes from fw01's interface counters, which see everything that crosses the trunk.
+- No SNMP traps. Events go through syslog.
+- Steps: [runbooks/snmp.md](runbooks/snmp.md).
+
+**Why:** v3 authPriv keeps a sniffed poll from giving away a reusable secret or the device data. A read-only user fits rule 2. Binding to the Management LAN keeps the agents off WAN, the VLANs and the tunnels, and mon01 sits on the same subnet, so no inter-VLAN path is opened. Trade-off: the switch gives no per-port counters or errors. Replacing it with an SNMP-capable switch (such as the GS308T line) would need its own decision.
+
+**Verified:** Pending: mon01 isn't built yet.
