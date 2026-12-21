@@ -67,8 +67,15 @@ try {
 
     # ------------------------------------------------------------ 2. local retention
     Write-Host "=== Keeping the newest $KeepLocalVersions local versions ==="
-    & wbadmin.exe delete systemstatebackup "-keepVersions:$KeepLocalVersions" "-backupTarget:$BackupVolume" -quiet
-    if ($LASTEXITCODE -ne 0) { $warnings.Add("wbadmin delete exited with $LASTEXITCODE (old local versions kept).") }
+    # wbadmin delete fails when there is nothing to delete, so only call it once
+    # there are more versions than we keep (otherwise every early night warns).
+    $versions = @(& wbadmin.exe get versions "-backupTarget:$BackupVolume" | Select-String -Pattern '^Version identifier').Count
+    if ($versions -gt $KeepLocalVersions) {
+        & wbadmin.exe delete systemstatebackup "-keepVersions:$KeepLocalVersions" "-backupTarget:$BackupVolume" -quiet
+        if ($LASTEXITCODE -ne 0) { $warnings.Add("wbadmin delete exited with $LASTEXITCODE (old local versions kept).") }
+    } else {
+        Write-Host "$versions local version(s), nothing to delete yet."
+    }
 
     # ------------------------------------------------------------ 3. off-site copy
     Write-Host "=== Checking gw01 at ${RestHost}:$RestPort ==="
