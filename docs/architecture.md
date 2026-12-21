@@ -96,10 +96,10 @@ Status: works from inside the home network. Off-site use needs a UDP 51820 forwa
 
 RWGCMD01 is a ThinkPad that manages the lab and runs automation against it, including an AI assistant that executes commands. It took over the planned AGENT01 jump host's role [023]. Its design limits the damage if it is ever compromised:
 
-- **Not domain-joined**, and holds no Tier 0 credentials.
+- **Not domain-joined**, so it caches no domain passwords.
 - SSH with keys into scoped, per-target accounts on the servers; password SSH disabled where possible; JEA endpoints under evaluation.
 - Wired only (Wi-Fi off), so the firewall is the single path into the lab. Off-site, it is reached over Tailscale Remote Desktop only [014].
-- Until MGMT01 exists, its SSH key also logs on to DC01 and CA01 [015], so it is treated as a Tier 0 device for now.
+- Until MGMT01 exists, its SSH key logs on to DC01 and CA01 [015]. That key is a Tier 0 credential, so RWGCMD01 is treated as a Tier 0 device until the key moves to MGMT01.
 - Everything it runs lives in this repository.
 
 ## Ops portal

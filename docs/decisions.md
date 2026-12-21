@@ -368,9 +368,9 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Decision:**
 - The ThinkPad becomes RWGCMD01: Windows 11 Pro, standalone (workgroup), wired to the Management LAN with the DHCP static mapping at 172.20.10.20, Tailscale for off-site Remote Desktop as in [014].
-- It takes on AGENT01's role too: it runs automation, including an AI assistant, with key-based SSH and no Tier 0 credentials cached. No AGENT01 VM is built, and the `agent01` SSH alias is removed from `scripts/Initialize-RWGCMD01.ps1`.
+- It takes on AGENT01's role too: it runs automation, including an AI assistant, with key-based SSH and no domain passwords cached. No AGENT01 VM is built, and the `agent01` SSH alias is removed from `scripts/Initialize-RWGCMD01.ps1`.
 - The Dell XPS leaves the lab's host list. What happens to it is still open.
 
 **Why:** One management workstation is simpler to keep patched and audit, and it saves pve01 the memory of another VM. Trade-off: automation and day-to-day admin now share one machine, so a compromise of RWGCMD01 reaches both. Until MGMT01 exists, its SSH key also reaches DC01 and CA01 [015], so it is treated as Tier 0 until then.
 
-**Verified:** 2026-12-21: hostname RWGCMD01, Lenovo ThinkPad, 16 GB, Windows 11 Pro, in WORKGROUP. Ethernet has 172.20.10.20 from the static mapping, Wi-Fi is disconnected, and Tailscale is up.
+**Verified:** 2026-12-21: hostname RWGCMD01, Lenovo ThinkPad, 16 GB, Windows 11 Pro, in WORKGROUP. Ethernet has 172.20.10.20 from the static mapping, Wi-Fi is disconnected, and Tailscale is up. Pending: confirm the SSH key and the dc01 and ca01 aliases [015] are on the ThinkPad, and that the old XPS no longer holds that key.

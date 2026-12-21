@@ -252,7 +252,7 @@ Good: it prints `901 removed`, and `qm list` no longer shows 901.
 
 **Repeat Part 4 every 3 months**, and after any big AD change.
 
-> **If a second DC is ever added** (DC02 on Vultr is being built [018](../decisions.md)), a DC01 image restore is no longer a harmless test of a lone DC. Restoring an old image of a DC that has replication partners can cause a USN rollback. Keep the link down for tests, and recover a broken DC by rebuilding it and letting it replicate from DC02, not by rolling back the image.
+> **DC02 on Vultr now replicates with DC01** [018](../decisions.md), so a DC01 image restore is no longer a harmless test of a lone DC. Restoring an old image of a DC that has replication partners can cause a USN rollback. Keep the link down for tests, and recover a broken DC by rebuilding it and letting it replicate from DC02, not by rolling back the image.
 
 ---
 
