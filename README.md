@@ -1,6 +1,6 @@
 # Homelab: a small enterprise on one Proxmox host
 
-A self-hosted lab built to practise systems administration the way it's done at work: a segmented network behind its own firewall, Active Directory with tiered administration, a two-tier PKI with autoenrollment and LDAPS, VPN remote access, and a read-only ops portal that watches for what's about to expire. An off-site domain controller in the cloud is the next big piece: its gateway and tunnel are up, and the DC itself is being built. Every significant choice is written down in [docs/decisions.md](docs/decisions.md), and the automation lives in this repo.
+A self-hosted lab built to practise systems administration the way it's done at work: a segmented network behind its own firewall, Active Directory with tiered administration, a two-tier PKI with autoenrollment and LDAPS, VPN remote access, and a read-only ops portal that watches for what's about to expire. A second domain controller runs off-site in the cloud, reached by a tunnel the lab starts itself, with encrypted nightly AD backups beside it. Every significant choice is written down in [docs/decisions.md](docs/decisions.md), and the automation lives in this repo.
 
 **Start here:** [Architecture](docs/architecture.md) · [Network diagram](docs/network-diagram.md) · [Decision log](docs/decisions.md)
 
@@ -13,7 +13,7 @@ flowchart LR
     fw --> sv["Servers<br/>AD DS, AD CS"]
     fw --> cl["Clients<br/>domain workstations"]
     fw --> dz["DMZ<br/>web + SSO (planned)"]
-    fw -. "outbound WireGuard" .-> cloud["Vultr<br/>gw01 + DC02 (building)"]
+    fw -. "outbound WireGuard" .-> cloud["Vultr<br/>gw01 + DC02"]
 ```
 
 ## What's built
@@ -26,9 +26,10 @@ flowchart LR
 | **PKI** | Offline root CA and an enterprise issuing CA. Kerberos, Workstation and Web Server templates. GPO-driven autoenrollment. HTTP CRL/AIA. LDAPS verified with TLS 1.3. The pfSense and Proxmox web UIs use CA01-issued certificates instead of self-signed ones. |
 | **Remote access** | WireGuard on pfSense with per-device peers and dynamic DNS. Tailscale on the management workstation for off-site Remote Desktop, since the upstream router can't forward ports. |
 | **DNS** | fw01 forwards upstream queries over DNS over TLS, because the upstream router intercepts and rewrites plain DNS [021]. |
-| **Cloud site** | Site-to-site WireGuard that fw01 starts outbound to gw01 on Vultr, with gw01's nftables ruleset kept in this repo [018]. |
-| **Endpoint** | Domain-joined Windows 11 client, since repurposed as the standalone management workstation, which trusts the lab PKI by importing the CA chain. A domain test client VM will confirm workstation autoenrollment. |
-| **Automation host** | Non-domain-joined jump host with key-based SSH into scoped accounts, no Tier 0 credentials. |
+| **Cloud site** | Site-to-site WireGuard that fw01 starts outbound to gw01 on Vultr, with gw01's nftables ruleset kept in this repo. DC02 replicates with DC01 from its own AD site and has no public interface [018]. |
+| **Off-site backups** | DC01's system state goes nightly, encrypted with restic, to an append-only store on gw01 [020]. |
+| **Endpoint** | The first domain-joined Windows 11 client left the domain to become the management workstation [014], so a domain test client VM will confirm workstation autoenrollment. |
+| **Management workstation** | RWGCMD01, a standalone ThinkPad on the Management LAN: wired only, trusts the lab PKI by importing the CA chain, key-based SSH, no domain passwords cached. Its SSH key counts as Tier 0 until MGMT01 exists [014, 015, 023]. |
 | **Ops portal** | [`portal/`](portal/README.md): FastAPI + HTMX page showing CRL and certificate expiry and Proxmox health, with read-only credentials only. Tested in CI and running on ops01. |
 
 ## Hardware
@@ -49,14 +50,13 @@ flowchart LR
 | DC01 | Domain controller, DNS | Windows Server 2025 Core | Servers |
 | CA01 | Enterprise issuing CA | Windows Server 2025 | Servers |
 | ROOTCA01 | Offline root CA (powered off) | Windows Server 2025 | Servers |
-| RWGCMD01 | Management workstation (formerly WIN11-CLIENT) | Windows 11 Enterprise | Management, 172.20.10.20 |
-| AGENT01 | Automation jump host *(being rebuilt as a VM)* | TBD | Management |
+| RWGCMD01 | Management workstation and automation host (Lenovo ThinkPad, 16 GB, not domain-joined) | Windows 11 Pro | Management, 172.20.10.20 |
 | ops01 | Ops portal (LXC) | Debian 13, Caddy | Management, 172.20.10.30 |
 | MGMT01 | Tier 0 management VM *(being built)* | Windows Server 2025 | Servers |
 | WEB-01 | Web server and SSO *(planned)* | Debian, nginx, Keycloak | DMZ |
 | Wazuh | Security monitoring *(planned)* | Ubuntu 24.04 | Servers |
 | gw01 | Cloud WireGuard gateway and backup target | Debian 12 on Vultr | Cloud, tunnel 172.20.98.2 |
-| DC02 | Second domain controller, off-site *(being built)* | Windows Server 2025 Core on Vultr | Cloud VPC, no public IP |
+| DC02 | Second domain controller, off-site | Windows Server 2025 Core on Vultr | Cloud VPC, no public IP |
 
 ## Repository layout
 
@@ -86,7 +86,9 @@ CLAUDE.md              rules for AI agents working in this repo
 - [x] fw01 upstream DNS over TLS [021]
 - [x] gw01 on Vultr and the outbound site-to-site tunnel [018]
 - [ ] Scheduled backups with a tested restore ([runbook](docs/runbooks/proxmox-backup.md), decision 017)
-- [ ] Off-site DC02 on Vultr, with off-site AD backups to gw01 [018, 020]
+- [x] Off-site DC02 on Vultr, replicating with DC01 [018]
+- [x] Nightly off-site AD backups to gw01 [020]
+- [ ] Restore test of the off-site backup and a DC01-down failover test [020]
 - [ ] Monitoring and alerting (SNMP, syslog, Grafana; DC health, VPN)
 - [ ] Security monitoring: Wazuh with a tier-aware containment responder [019]
 - [ ] Tier logon restrictions and the Tier 0 management VM
@@ -102,7 +104,7 @@ CLAUDE.md              rules for AI agents working in this repo
 - **PKI done properly.** The root is offline, revocation is reachable over HTTP, and its one hard deadline (root CRL republish before May 2027) is tracked and will be monitored.
 - **Working under real constraints.** The lab sits behind a router I don't control, so remote access, DNS and the public website were designed around that, with a fallback written down. The cloud DC follows the same rule: the lab dials out to it, so it needs no inbound connection from the internet.
 - **Tools that can't break what they watch.** The ops portal reads with a PVEAuditor token, plain-HTTP CRL downloads and TLS handshakes. It was moved out of a proposed DMZ placement because an admin page has no business there [016].
-- **A replica isn't a backup.** The planned DC02 comes with separate off-site system-state backups, and it is never restored from a cloud snapshot, which would cause a USN rollback.
+- **A replica isn't a backup.** DC02 comes with separate off-site system-state backups, and it is never restored from a cloud snapshot, which would cause a USN rollback.
 - **Decisions are written down.** Each significant choice has a numbered entry saying what was decided and why.
 
 ## Security note

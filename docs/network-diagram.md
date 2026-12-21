@@ -20,8 +20,7 @@ flowchart TB
 
     subgraph mgmt["LAN / Management: 172.20.10.0/24"]
         pve01["pve01<br/>Proxmox VE 9<br/>172.20.10.10"]
-        agent01["AGENT01<br/>automation jump host<br/>(not domain-joined, VM rebuild planned)"]
-        win11["RWGCMD01<br/>management workstation<br/>Windows 11, not domain-joined<br/>172.20.10.20"]
+        win11["RWGCMD01<br/>management workstation, ThinkPad<br/>Windows 11, not domain-joined<br/>172.20.10.20"]
         ops01["ops01<br/>ops portal, Debian LXC<br/>172.20.10.30"]
     end
 
@@ -49,7 +48,7 @@ flowchart TB
     subgraph cloud["Vultr"]
         gw01["gw01<br/>Debian, WireGuard + restic<br/>tunnel 172.20.98.2, VPC 172.31.20.3"]
         subgraph vpc["VPC lab-vpc 172.31.20.0/24"]
-            dc02["DC02<br/>AD DS + DNS<br/>no public interface<br/>(being built)"]
+            dc02["DC02<br/>AD DS + DNS<br/>172.31.20.4<br/>no public interface"]
         end
         gw01 --- vpc
     end
@@ -67,10 +66,10 @@ flowchart TB
     ops01 -. "TCP 636 cert expiry check" .-> dc01
     web01 -. "TCP 636 LDAPS only (planned)" .-> dc01
     changedev -. "TCP 636 LDAPS only (planned)" .-> dc01
-    dc01 <-. "AD replication only (planned)" .-> dc02
+    dc01 <-. "AD replication only" .-> dc02
 ```
 
-DC01, CA01, ROOTCA01, MGMT01, Wazuh, WEB-01 and change-dev01 are VMs on pve01, and ops01 is an LXC container there. RWGCMD01 (formerly WIN11-CLIENT) is a physical machine; AGENT01 is being rebuilt as a VM on pve01. gw01 and DC02 run on Vultr; public addresses are left out of this repo. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
+DC01, CA01, ROOTCA01, MGMT01, Wazuh, WEB-01 and change-dev01 are VMs on pve01, and ops01 is an LXC container there. RWGCMD01 is a physical ThinkPad; it took over the planned AGENT01 jump host's role [023]. gw01 and DC02 run on Vultr; public addresses are left out of this repo. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
 
 ## Address plan
 
@@ -83,7 +82,7 @@ DC01, CA01, ROOTCA01, MGMT01, Wazuh, WEB-01 and change-dev01 are VMs on pve01, a
 | VLAN 40 DMZ | 172.20.40.0/24 | 172.20.40.1 | Internet-facing services |
 | WireGuard tunnel | 172.20.99.0/24 | | Remote admin peers |
 | Cloud tunnel | 172.20.98.0/24 | | fw01 (.1, tun_wg1) to gw01 (.2), up since 2026-12-19 [018] |
-| Vultr VPC (lab-vpc) | 172.31.20.0/24 | | gw01's private side (.3) and DC02 (being built) [018, 020] |
+| Vultr VPC (lab-vpc) | 172.31.20.0/24 | | gw01's private side (.3) and DC02 (.4) [018, 020] |
 | Cloud reservation | 172.31.0.0/16 | | Cloud networks: Vultr lab-vpc now, AWS later |
 
 ## Traffic policy (summary)
@@ -97,7 +96,7 @@ flowchart LR
     O["ops01"] -- "80 CRLs" --> CA
     O -- "636 cert expiry check" --> DC
     F["fw01"] -- "WireGuard outbound" --> G["gw01 / DC02"]
-    DC <-. "AD replication over the tunnel (planned)" .-> G
+    DC <-. "AD replication over the tunnel" .-> G
     W -. "blocked" .-> G
     X["Any VLAN"] -. "anything else: blocked" .-> Y["Other VLANs"]
 ```
