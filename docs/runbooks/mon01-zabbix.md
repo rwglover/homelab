@@ -14,6 +14,7 @@ Roadmap Phase 3 ("See"), item 1. Decision [025](../decisions.md).
 | 6 | CA01 certificate | mon01, CA01 | 30 min |
 | 7 | Users, tokens and the Grafana API role | pve01, Zabbix UI | 20 min |
 | 8 | First hosts and the pause test | Zabbix UI, pve01 | 30 min |
+| 9 | Move the ops portal onto mon01 (only after a week of mon01 running cleanly) | pve01, mon01, fw01 | 30 min |
 
 | Setting | Value |
 |---|---|
@@ -232,7 +233,47 @@ ICMP can also be blocked by Windows Firewall on DC01 and CA01. Don't open it the
 
 **Pause test** (bash, pve01, done by you, not an agent): use CA01, not DC01, so AD and DNS keep running. `qm suspend 102`, wait 3 minutes, check that Zabbix shows a problem for CA01 TCP 80 while Proxmox still lists 102 as running, then `qm resume 102`. Then resync CA01's clock (PowerShell on CA01: `w32tm /resync`).
 
+## Part 9: Move the ops portal onto mon01 (last, once mon01 is stable)
+
+The portal keeps its URL, certificate, basic auth and Proxmox token; only the box changes. ops01 stays powered off for a week as the fallback before it is destroyed.
+
+**9.1 Copy the portal's files** (bash, pve01):
+
+```bash
+mkdir -p /root/ops01-move
+for f in /etc/portal/portal.env /etc/portal/lab-ca-chain.pem /etc/caddy/certs/ops01.crt /etc/caddy/certs/ops01.key /etc/caddy/basic_auth.caddy /etc/systemd/system/portal.service; do
+  pct pull 110 "$f" "/root/ops01-move/$(basename "$f")"
+done
+pct exec 110 -- tar czf /root/portal-code.tgz -C /opt portal
+pct pull 110 /root/portal-code.tgz /root/ops01-move/portal-code.tgz
+for f in /root/ops01-move/*; do pct push 111 "$f" "/root/$(basename "$f")"; done
+rm -rf /root/ops01-move
+```
+
+**9.2 Install it on mon01** (bash, mon01). Same layout as ops01 (`portal/README.md`):
+
+```bash
+apt install -y python3-venv
+useradd --system --home /opt/portal --shell /usr/sbin/nologin portal
+tar xzf /root/portal-code.tgz -C /opt && rm -rf /opt/portal/.venv
+python3 -m venv /opt/portal/.venv && /opt/portal/.venv/bin/pip install -r /opt/portal/requirements.txt
+mkdir -p /etc/portal && mv /root/portal.env /root/lab-ca-chain.pem /etc/portal/
+chown root:portal /etc/portal/portal.env && chmod 640 /etc/portal/portal.env
+mv /root/ops01.crt /root/ops01.key /etc/caddy/certs/ && chown root:caddy /etc/caddy/certs/ops01.key && chmod 640 /etc/caddy/certs/ops01.key
+mv /root/basic_auth.caddy /etc/caddy/ && mv /root/portal.service /etc/systemd/system/
+rm /root/portal-code.tgz
+systemctl daemon-reload && systemctl enable --now portal
+ss -tlnp | grep 8000
+```
+
+Good: `127.0.0.1:8000`. Then uncomment the `ops01.lab.rwglover.com` block at the end of `/etc/caddy/Caddyfile` and run `caddy validate --config /etc/caddy/Caddyfile && systemctl restart caddy`.
+
+**9.3 Switch the name** (fw01 web UI, Services > DNS Resolver > Host Overrides): edit `ops01` to IP `172.20.10.31`, Description `ops portal, now on mon01 (decision 025)`. Save, Apply Changes. Then on RWGCMD01 (PowerShell): `ipconfig /flushdns`.
+
+**9.4 Check and retire ops01** (bash, pve01): open https://ops01.lab.rwglover.com, sign in, all checks green. Then `pct shutdown 110` and `pct set 110 --onboot 0`. After a week with no problems: `pct destroy 110`. If you made fw01 rules or aliases for 172.20.10.30, point them at `MON01` or delete them.
+
 ## Afterwards
 
 - Add 111 to the nightly backup job when `backup1` exists [017].
+- After Part 9, update README, CLAUDE.md, architecture and the network diagram: ops01 is gone and the portal runs on mon01.
 - Fill in decision 025's **Verified** line and drop *(planned)* from its heading.

@@ -30,3 +30,21 @@ mon01.lab.rwglover.com:443, 172.20.10.31:443 {
 		reverse_proxy 127.0.0.1:8080
 	}
 }
+
+# Part 9 of the runbook (after mon01 is stable): the ops portal moves here from
+# ops01 and keeps its own name, certificate and basic auth. Uncomment then.
+# ops01.lab.rwglover.com:443 {
+# 	tls /etc/caddy/certs/ops01.crt /etc/caddy/certs/ops01.key
+# 	import /etc/caddy/basic_auth.caddy
+# 	header {
+# 		Strict-Transport-Security "max-age=31536000"
+# 		X-Content-Type-Options "nosniff"
+# 		X-Frame-Options "DENY"
+# 		Referrer-Policy "no-referrer"
+# 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+# 		-Server
+# 	}
+# 	reverse_proxy 127.0.0.1:8000 {
+# 		header_up X-Portal-User {http.auth.user.id}
+# 	}
+# }
