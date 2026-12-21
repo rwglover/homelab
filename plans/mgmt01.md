@@ -64,11 +64,11 @@ Files to touch: `scripts/Initialize-MGMT01.ps1`
 - Blocked by: 1.1, 3.1
 
 ### Phase 4: Document
-Verified when: the pull request shows decision 016 and the README, architecture and diagram changes, with the plan Progress table filled in.
+Verified when: the pull request shows decision 024 and the README, architecture and diagram changes, with the plan Progress table filled in.
 Files to touch: `docs/decisions.md`, `README.md`, `docs/architecture.md`, `docs/network-diagram.md`, `plans/mgmt01.md`
 
-#### Step 4.1: Decision 016 and doc updates (Size: S)
-- Acceptance criteria: decision 016 records the build, the console-only access choice and the verification results. MGMT01 is no longer marked *(planned)* in the README hosts table or the network diagram. The roadmap item stays unchecked, because logon restrictions are still to come.
+#### Step 4.1: Decision 024 and doc updates (Size: S)
+- Acceptance criteria: decision 024 records the build, the console-only access choice and the verification results. MGMT01 is no longer marked *(planned)* in the README hosts table or the network diagram. The roadmap item stays unchecked, because logon restrictions are still to come.
 - Verification command: `git diff --stat main` lists only those files
 - Files likely touched: as above
 - Test seams: review in the pull request
@@ -82,11 +82,11 @@ Files to touch: `docs/decisions.md`, `README.md`, `docs/architecture.md`, `docs/
 | Computer OU | New `RWG/Computers/Tier0` | Gives step 3's restrictions one place to target. DC01 stays in Domain Controllers, and CA01 can move there later |
 | Address and size | 172.20.20.12, 2 vCPU, 4 GB, 64 GB | Next free server address. 4 GB because Desktop Experience is tight on 2 GB. The host has about 16 GB available |
 | VM layout | Copy DC01 (101) | Proven on this host, and the TPM keeps Credential Guard available for later |
-| AGENT01 | Not planned for | It will be a separate project, so no capacity is held back for it |
+| AGENT01 | Not planned for | No AGENT01 VM will be built; RWGCMD01 took over its role [023], so no capacity is held back for it |
 
 ## Not yet specified
 - Phase 2: whether `virtio-win.iso` has a `2k25` driver folder. It's checked during the install, with `2k22` as the fallback.
-- Phase 3: whether VLAN 20 reaches the internet for Windows Update. If it doesn't, the VM stays on its install-media patch level and this goes in decision 016 as a follow-up.
+- Phase 3: whether VLAN 20 reaches the internet for Windows Update. If it doesn't, the VM stays on its install-media patch level and this goes in decision 024 as a follow-up.
 - Phase 3: whether the Proxmox firewall has rules on VM NICs that would block MGMT01 → DC01. DC01 and CA01 already talk on the same VLAN with `firewall=1`, so this is expected to be fine. It gets checked by the DNS test in step 3.1.
 
 ## Always / Never
