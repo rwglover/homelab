@@ -38,7 +38,7 @@ pfSense filters traffic where it enters fw01, so each sender needs a pass rule o
 
 | Item | Where | Name | Description |
 |---|---|---|---|
-| Host alias 172.20.10.31 | Firewall > Aliases > IP | `MON01` (reuse it if the monitoring or SNMP work already made it) | `mon01 Zabbix + syslog, LXC 111` |
+| Host alias 172.20.10.31 | Firewall > Aliases > IP | `MON01`: already made by the mon01 runbook [025], so skip it if it exists | `mon01 Zabbix monitoring server 172.20.10.31` |
 | Pass rule: TCP, source 172.20.20.10, destination `MON01` port 514 | Firewall > Rules > SERVERS, above any block rules | `DC01 syslog to mon01` | `DC01 -> mon01 TCP 514 syslog [027]` |
 | Pass rule: TCP, source alias `DC02`, destination `MON01` port 514 | Firewall > Rules > VULTR (tun_wg1), above any block rules | `DC02 syslog to mon01` | `DC02 -> mon01 TCP 514 syslog via tunnel [027]` |
 
