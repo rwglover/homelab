@@ -1,0 +1,2 @@
+# Shell scripts run on Linux hosts (pve01): keep LF endings on every checkout.
+*.sh text eol=lf
