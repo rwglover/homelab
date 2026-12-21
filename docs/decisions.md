@@ -337,3 +337,25 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 **Why:** The upstream router can't read or rewrite encrypted queries, and nobody here administers it, so its interception can't be turned off. TLS also checks that the answers really come from Cloudflare.
 
 **Verified:** 2026-12-19: before the change, `nslookup rwglover.com` through fw01 returned "Server failed" and a query to 1.1.1.1 came back with the router's fake answer. After the change, the site loads from the lab and fw01's DNS Lookup returns Cloudflare addresses.
+
+## 022 – Beta change portal on change-dev01 in the DMZ (planned)
+
+**Date:** 2026-12-20
+
+**Context:** A small change-management portal (FastAPI, SQLite, sign-in against AD over LDAPS) needs beta testers who are outside the lab. The upstream router accepts no inbound connections, and the DMZ may reach DC01 on TCP 636 only [009].
+
+**Decision:**
+- change-dev01, an Ubuntu 24.04 VM on pve01 with 2 GB of RAM, in VLAN 40 DMZ at 172.20.40.10. It is Tier 1: it holds no Tier 0 credentials, and its AD sync account can only read the two portal groups.
+- The portal runs as a sandboxed systemd service listening on 127.0.0.1 only. cloudflared publishes it outbound as change-dev.rwglover.com through a Cloudflare Tunnel, with Cloudflare Access email one-time codes in front of the portal's own sign-in.
+- Users sign in with their AD password, which the portal checks with an LDAP bind to DC01 over LDAPS. The connection requires a certificate that chains to RWG Root CA. The portal stores no AD passwords.
+- pfSense rules for change-dev01, everything else blocked:
+  - fw01 (172.20.40.1): DNS (TCP/UDP 53) and NTP (UDP 123).
+  - DC01 (172.20.20.10): TCP 636 only, the path [009] already allows.
+  - Internet: TCP 80 and 443, and TCP and UDP 7844 for the tunnel (cloudflared prefers QUIC on UDP).
+  - Nothing to the Management LAN or the rest of SERVERS, ops01 and CA01 included.
+- DNS comes from fw01, which forwards ad.rwglover.com to DC01 and everything else to Cloudflare over TLS [021]. The tunnel's DNS record is added in the rwglover.com Cloudflare zone. The Microsoft 365 mail records are left alone.
+- change-dev01 joins the nightly 02:00 backup job once `backup1` exists [017], because the portal's SQLite database lives on it.
+
+**Why:** The tunnel is outbound only, so beta testers can reach the portal without inbound ports on the upstream router, and Cloudflare Access stops strangers before they reach the portal's own sign-in. The DMZ keeps its one path into the lab, TCP 636 to DC01, so a compromised portal can bind to LDAPS but reach nothing else inside. Trade-off: Cloudflare terminates TLS for the public name, so it can see the traffic between the browser and the tunnel.
+
+**Verified:** Not built. Pending: the VM, the pfSense rules, the tunnel and the Access app, then a `systemd-analyze security` score of 2.0 or lower for the portal service.

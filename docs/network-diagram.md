@@ -39,6 +39,7 @@ flowchart TB
 
     subgraph v40["VLAN 40 DMZ: 172.20.40.0/24"]
         web01["WEB-01<br/>Debian + nginx + Keycloak<br/>(planned)"]
+        changedev["change-dev01<br/>beta change portal, Ubuntu<br/>Cloudflare Tunnel out<br/>172.20.40.10 (planned)"]
     end
 
     subgraph wg["WireGuard: 172.20.99.0/24"]
@@ -65,10 +66,11 @@ flowchart TB
     ops01 -. "TCP 80 CRLs" .-> ca01
     ops01 -. "TCP 636 cert expiry check" .-> dc01
     web01 -. "TCP 636 LDAPS only (planned)" .-> dc01
+    changedev -. "TCP 636 LDAPS only (planned)" .-> dc01
     dc01 <-. "AD replication only (planned)" .-> dc02
 ```
 
-DC01, CA01, ROOTCA01, MGMT01, Wazuh and WEB-01 are VMs on pve01, and ops01 is an LXC container there. RWGCMD01 (formerly WIN11-CLIENT) is a physical machine; AGENT01 is being rebuilt as a VM on pve01. gw01 and DC02 run on Vultr; public addresses are left out of this repo. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
+DC01, CA01, ROOTCA01, MGMT01, Wazuh, WEB-01 and change-dev01 are VMs on pve01, and ops01 is an LXC container there. RWGCMD01 (formerly WIN11-CLIENT) is a physical machine; AGENT01 is being rebuilt as a VM on pve01. gw01 and DC02 run on Vultr; public addresses are left out of this repo. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
 
 ## Address plan
 
