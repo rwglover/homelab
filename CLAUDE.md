@@ -19,7 +19,7 @@ Check `docs/network-diagram.md` if anything here looks out of date, and update b
 | Management LAN (untagged) | 172.20.10.0/24, gateway 172.20.10.1 | fw01 web UI (172.20.10.1), pve01 (172.20.10.10), RWGCMD01 workstation (172.20.10.20), ops01 portal (172.20.10.30, LXC 110) |
 | VLAN 20 SERVERS | 172.20.20.0/24 | DC01 172.20.20.10, CA01 172.20.20.11, ROOTCA01 (powered off), MGMT01 (Tier 0 admin VM), Wazuh (planned) |
 | VLAN 30 CLIENTS | 172.20.30.0/24 | Domain workstations (none right now) |
-| VLAN 40 DMZ | 172.20.40.0/24 | WEB-01 + Keycloak (planned, not built) |
+| VLAN 40 DMZ | 172.20.40.0/24 | change-dev01 beta change portal 172.20.40.10 (planned, decision 022), WEB-01 + Keycloak (planned, not built) |
 | WireGuard | 172.20.99.0/24 | Remote admin peers |
 | Cloud tunnel | 172.20.98.0/24 | fw01 tun_wg1 (.1) to gw01 on Vultr (.2), started outbound from fw01, up since 2026-12-19 (decisions 018, 020) |
 | Reserved | 172.31.0.0/16 | Cloud. Vultr lab-vpc = 172.31.20.0/24 (gw01's private side .3; DC02 with no public interface, being built; decisions 018, 020) |
