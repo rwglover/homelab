@@ -113,7 +113,7 @@ RWGCMD01 is a ThinkPad that manages the lab and runs automation against it, incl
 
 ## Off-site domain controller
 
-DC01 is a single point of failure, and the hypervisor's own disk is no place for its only backup. A small cloud site on Vultr [018] fixes both. Since 2026-12-20, DC02 replicates with DC01 and the first off-site backup has run [020]. The restore test and a DC01-down failover test are next.
+DC01 is a single point of failure, and the hypervisor's own disk is no place for its only backup. A small cloud site on Vultr [018] fixes both. Since 2026-12-20, DC02 replicates with DC01 and the first off-site backup has run [020]. On 2026-12-21 a restore from gw01 and a DC01-down failover test both passed.
 
 ```mermaid
 flowchart LR
@@ -146,7 +146,7 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Single domain controller | AD and lab DNS go down with DC01 | DC02 on Vultr replicates AD, and fw01's resolver forwards the AD zone to DC02 as well as DC01 [018]; DC01-down failover test pending |
+| Single domain controller | AD and lab DNS go down with DC01 | DC02 on Vultr replicates AD, and fw01's resolver forwards the AD zone to DC02 as well as DC01 [018]; DC01-down failover tested 2026-12-21 |
 | Root CRL expiry (May 2027) | Lab-wide certificate failures | Ops portal warns at 60 days and goes red at 30 [016]; republish by 29 May 2027 |
 | Evaluation licenses | VMs stop working when they lapse | Expiry tracked; check with `slmgr /dlv` |
 | Upstream router not under my control | Blocks off-site VPN and public website, and rewrites plain DNS | Outbound-only designs (Tailscale, fw01 → gw01 tunnel), DNS over TLS [021]; documented dependency |
