@@ -1,0 +1,7 @@
+# /etc/cron.d/remote-logs on mon01. Decision 027.
+# 00:15 compress every remote log that isn't today's; 00:30 delete compressed
+# logs older than 30 days; 00:45 remove empty host folders. % must be escaped in cron.
+SHELL=/bin/sh
+15 0 * * * root find /var/log/remote -type f -name '*.log' ! -name "$(date +\%F).log" -exec gzip -qf {} +
+30 0 * * * root find /var/log/remote -type f -name '*.log.gz' -mtime +30 -delete
+45 0 * * * root find /var/log/remote -mindepth 1 -type d -empty -delete

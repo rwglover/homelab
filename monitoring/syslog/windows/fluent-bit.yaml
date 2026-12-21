@@ -1,0 +1,66 @@
+# C:\Program Files\fluent-bit\conf\fluent-bit.yaml on DC01 and DC02. Decision 027.
+# Installed by scripts\Install-SyslogForwarder.ps1. Runs as LocalSystem, which
+# reading the Security log needs. Sends to rsyslog on mon01, TCP 514.
+#
+# Check:  & 'C:\Program Files\fluent-bit\bin\fluent-bit.exe' -c 'C:\Program Files\fluent-bit\conf\fluent-bit.yaml' --dry-run
+
+service:
+  flush: 5
+  log_level: info
+  # Bookmarks and unsent events survive a restart or a mon01 outage.
+  storage.path: 'C:\ProgramData\fluent-bit\storage'
+  storage.backlog.mem_limit: 16M
+
+pipeline:
+  inputs:
+    # Security: only the events worth a look. Logon successes (4624) are left
+    # out on purpose: thousands a day on a DC. Wazuh takes over later [019].
+    #   1102 audit log cleared        4719 audit policy changed
+    #   4625 failed logon             4739 domain policy changed
+    #   4740 account locked out       4771 Kerberos pre-auth failed
+    #   4720/4722/4724/4726 user created/enabled/password reset/deleted
+    #   4728/4732/4756 member added to a global/local/universal group
+    #   4794 DSRM password set attempt
+    - name: winevtlog
+      tag: win.security
+      channels: Security
+      interval_sec: 5
+      read_existing_events: false
+      db: 'C:\ProgramData\fluent-bit\security.sqlite'
+      storage.type: filesystem
+      event_query: '*[System[(EventID=1102 or EventID=4625 or EventID=4719 or EventID=4720 or EventID=4722 or EventID=4724 or EventID=4726 or EventID=4728 or EventID=4732 or EventID=4739 or EventID=4740 or EventID=4756 or EventID=4771 or EventID=4794)]]'
+
+    # Health: critical, error and warning only, from the logs that show AD,
+    # DNS and SYSVOL trouble. No spaces after the commas.
+    - name: winevtlog
+      tag: win.ops
+      channels: System,Application,Directory Service,DNS Server,DFS Replication
+      interval_sec: 5
+      read_existing_events: false
+      ignore_missing_channels: true
+      db: 'C:\ProgramData\fluent-bit\ops.sqlite'
+      storage.type: filesystem
+      event_query: '*[System[(Level=1 or Level=2 or Level=3)]]'
+
+  filters:
+    - name: lua
+      match: 'win.*'
+      script: 'C:\Program Files\fluent-bit\conf\shape.lua'
+      call: shape
+
+  outputs:
+    - name: syslog
+      match: 'win.*'
+      host: 172.20.10.31          # mon01
+      port: 514
+      mode: tcp
+      syslog_format: rfc5424
+      syslog_framing: octet_counting
+      syslog_maxsize: 8192
+      syslog_hostname_key: Computer
+      syslog_appname_key: app
+      syslog_severity_key: sev
+      syslog_message_key: Message
+      retry_limit: no_limits
+      # Cap the on-disk buffer so a long mon01 outage can't fill C: on a DC.
+      storage.total_limit_size: 256M

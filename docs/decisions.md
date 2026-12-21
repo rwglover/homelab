@@ -374,3 +374,21 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 **Why:** One management workstation is simpler to keep patched and audit, and it saves pve01 the memory of another VM. Trade-off: automation and day-to-day admin now share one machine, so a compromise of RWGCMD01 reaches both. Until MGMT01 exists, its SSH key also reaches DC01 and CA01 [015], so it is treated as Tier 0 until then.
 
 **Verified:** 2026-12-21: hostname RWGCMD01, Lenovo ThinkPad, 16 GB, Windows 11 Pro, in WORKGROUP. Ethernet has 172.20.10.20 from the static mapping, Wi-Fi is disconnected, and Tailscale is up. Pending: confirm the SSH key and the dc01 and ca01 aliases [015] are on the ThinkPad, and that the old XPS no longer holds that key.
+
+## 027 – Central syslog on mon01 (planned)
+
+**Date:** 2026-12-21
+
+**Context:** fw01, DC01 and DC02 each keep their logs to themselves, so a failed login, a lockout or a replication error is only seen by someone who signs in to that box. Wazuh [019] would collect everything, but it needs 8 GB of RAM that pve01 doesn't have yet. mon01, the Zabbix server [025], is the one monitoring host.
+
+**Decision:**
+- rsyslog on mon01 (172.20.10.31) receives syslog and writes one file per host per day under `/var/log/remote/`, kept 30 days. It accepts fw01 (172.20.10.1) on UDP 514 and DC01 (172.20.20.10) and DC02 (172.31.20.4) on TCP 514, and drops every other source.
+- fw01 uses pfSense's built-in remote logging (UDP only), from its LAN address, in RFC 5424 format.
+- DC01 and DC02 run Fluent Bit (pinned release, SHA-256 checked, disk buffer capped at 256 MB) as a LocalSystem service, installed by `scripts/Install-SyslogForwarder.ps1`. It sends selected Security events (failed logons, lockouts, account and group changes, audit policy changes, a cleared log, DSRM password set) and Critical, Error and Warning events from System, Application, Directory Service, DNS Server and DFS Replication.
+- New fw01 rules: SERVERS DC01 → mon01 TCP 514, and VULTR (tun_wg1) DC02 → mon01 TCP 514. gw01 doesn't change.
+- Zabbix log items on mon01 alert on lockouts, a cleared audit log, audit policy changes and failed fw01 web logins.
+- Plan and steps: [plans/central-syslog.md](../plans/central-syslog.md). Configuration: `monitoring/syslog/`.
+
+**Why:** It reuses mon01, so nothing new has to earn its memory, and plain files work with grep and with Zabbix. Syslog is push-only: the DCs open the connection and mon01 gets no way into them. Trade-offs: mon01 is not made Tier 0, although whoever controls it could delete or change the copies of Tier 0 audit events and silence their alerts; that is an exception to the rule in [019], accepted because the originals stay on the DCs and mon01 is administered only from RWGCMD01, itself treated as Tier 0 until MGMT01 exists [023]. Fluent Bit is third-party code running as SYSTEM on Tier 0 hosts, accepted with a pinned hash (the zip is downloaded and checked on RWGCMD01; the DCs download nothing) and replaced by the Wazuh agent when [019] is built. DC01's and fw01's logs cross lab VLANs in clear text (DC02's go through the WireGuard tunnel); syslog over TLS with a CA01 certificate is a later step. 4624 logon successes are left out to keep the volume down.
+
+**Verified:** Not built. In a sandbox: `rsyslogd -N1` accepts the configuration, and test UDP and TCP (octet-counted) messages landed in the per-host file with group `zabbix` and mode 0640. The Lua filter flattens multi-line events and maps Windows levels to syslog severities. The install script parses in PowerShell 7 but hasn't run on Windows. Pending: mon01 [025], then the phases in the plan.
