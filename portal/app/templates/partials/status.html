@@ -1,0 +1,132 @@
+{% set LABEL = {"ok": "OK", "warn": "Check", "crit": "Act now", "error": "Error"} %}
+{% macro badge(state) -%}
+<span class="badge {{ state }}">{{ LABEL[state] }}</span>
+{%- endmacro %}
+{% macro when(dt) -%}{{ dt.strftime("%Y-%m-%d %H:%M UTC") if dt else "n/a" }}{%- endmacro %}
+
+<section class="welcome">
+  <div>
+    <p class="eyebrow">Lab ops · read-only</p>
+    <h1 class="page-title">Lab status</h1>
+    <p class="lede">CRLs, certificates and the hypervisor, checked {{ when(checked_at) }}.</p>
+  </div>
+  <span class="status {{ overall }}">Overall {{ LABEL[overall] }}</span>
+</section>
+
+<section class="section">
+  <div class="stats">
+    {% for t in tiles %}
+    <div class="stat"><b class="{{ t.state }}">{{ t.value }}</b><span>{{ t.label }}</span></div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section">
+  <div class="card">
+    <div class="card-head"><h2>Certificate revocation lists</h2><span class="muted small mono">CA01 · /CertEnroll</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>CRL</th><th>State</th><th>Time left</th><th>Next update</th><th>Revoked</th></tr></thead>
+        <tbody>
+        {% for c in crls %}
+          <tr>
+            <td>{{ c.name }}{% if c.is_delta %} <span class="muted">(delta)</span>{% endif %}</td>
+            <td>{{ badge(c.state) }}</td>
+            {% if c.state == "error" %}
+            <td colspan="3" class="err">{{ c.error }}</td>
+            {% else %}
+            <td class="num">{% if c.hours_left is not none and c.hours_left >= 48 %}{{ (c.hours_left / 24) | round(1) }} days{% else %}{{ c.hours_left }} h{% endif %}</td>
+            <td class="num">{{ when(c.next_update) }}</td>
+            <td class="num">{{ c.revoked_count }}</td>
+            {% endif %}
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="muted">No CRLs configured.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="card">
+    <div class="card-head"><h2>TLS certificates</h2><span class="muted small mono">read from the TLS handshake</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Service</th><th>State</th><th>Days left</th><th>Expires</th><th>Issuer</th></tr></thead>
+        <tbody>
+        {% for c in certs %}
+          <tr>
+            <td>{{ c.name }}<br><span class="endpoint">{{ c.endpoint }}</span></td>
+            <td>{{ badge(c.state) }}</td>
+            {% if c.state == "error" %}
+            <td colspan="3" class="err">{{ c.error }}</td>
+            {% else %}
+            <td class="num">{{ c.days_left }}</td>
+            <td class="num">{{ when(c.not_after) }}</td>
+            <td class="muted small">{{ c.issuer }}</td>
+            {% endif %}
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="muted">No certificates configured.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-head"><h2>Proxmox · {{ pve.node }}</h2>{{ badge(pve.state) }}</div>
+      {% if not pve.configured %}
+        <p class="muted">Not configured yet: set PVE_TOKEN_ID and PVE_TOKEN_SECRET (read-only PVEAuditor token).</p>
+      {% elif not pve.online %}
+        <p class="err">{{ pve.error }}</p>
+      {% else %}
+        <div class="kpis">
+          <div class="kpi"><span>CPU</span><b>{{ pve.cpu_pct }}%</b><meter min="0" max="100" low="70" high="90" optimum="0" value="{{ pve.cpu_pct }}"></meter></div>
+          <div class="kpi"><span>Memory</span><b>{{ pve.mem_used_gib }} / {{ pve.mem_total_gib }} GiB</b><meter min="0" max="{{ pve.mem_total_gib }}" low="{{ pve.mem_total_gib * 0.75 }}" high="{{ pve.mem_total_gib * 0.9 }}" optimum="0" value="{{ pve.mem_used_gib }}"></meter></div>
+        </div>
+        <h3>Storage</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Storage</th><th>Type</th><th>Used</th><th>State</th></tr></thead>
+            <tbody>
+            {% for s in pve.storage %}
+              <tr>
+                <td>{{ s.name }}</td><td class="muted">{{ s.type }}</td>
+                <td class="num"><meter min="0" max="100" low="80" high="90" optimum="0" value="{{ s.used_pct }}"></meter>{{ s.used_gib }} / {{ s.total_gib }} GiB ({{ s.used_pct }}%)</td>
+                <td>{{ badge(s.state) }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <h3>Last backup</h3>
+        {% if pve.last_backup %}
+          <p>{{ badge("ok" if pve.last_backup.ok else ("crit" if pve.last_backup.ok is false else "warn")) }}
+            <span class="num">{{ pve.last_backup.status }} · finished {{ when(pve.last_backup.finished) }}</span></p>
+        {% else %}
+          <p>{{ badge("warn") }} <span class="muted">No backup jobs found.</span></p>
+        {% endif %}
+        <p class="note">Uptime {{ pve.uptime_hours }} h</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Guests</h2>{% if pve.online %}<span class="muted small mono">{{ pve.guests_running }} of {{ pve.guests | length }} running</span>{% endif %}</div>
+      {% if pve.online %}
+      <ul class="svc">
+        {% for g in pve.guests %}
+          <li><span class="dot {{ 'up' if g.running else 'off' }}"></span><span>{{ g.name }} <span class="muted small mono">{{ g.vmid }} · {{ g.kind }}</span></span><small>{{ "up" if g.running else "stopped" }}</small></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">Shown once the Proxmox token is working.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>

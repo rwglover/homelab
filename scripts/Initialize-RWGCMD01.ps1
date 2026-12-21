@@ -98,8 +98,6 @@ Host fw01
 Host pve01
     HostName 172.20.10.10
     User root
-Host agent01
-    HostName 172.20.10.25
 Host *
     IdentityFile ~/.ssh/id_ed25519
     ServerAliveInterval 30

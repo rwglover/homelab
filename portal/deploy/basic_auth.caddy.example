@@ -1,0 +1,5 @@
+# Copy to /etc/caddy/basic_auth.caddy (not in Git) and replace the hash.
+# Make a hash on ops01 (bash):   caddy hash-password
+basicauth {
+	admin REPLACE_WITH_BCRYPT_HASH
+}

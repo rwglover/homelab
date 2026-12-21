@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false}'>
+  <title>Lab status · ops01</title>
+  <link rel="preload" href="/static/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/ibm-plex-sans-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <meta name="theme-color" content="#060A16">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap">
+      <span class="mark">
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="5" fill="none" stroke="#2FD3E8" stroke-width="1.5"/><text x="11" y="15" text-anchor="middle" fill="#E6ECF7" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="500">RW</text></svg>
+        <span><b>ops01</b>.lab</span>
+      </span>
+      <nav class="nav" aria-label="Portal"><span aria-current="page">Lab status</span></nav>
+      <div class="who">
+        <button class="linkbtn" type="button" hx-get="/partials/status" hx-target="#status-body" hx-swap="innerHTML">Refresh</button>
+        {% if user %}
+        <span class="who-name">Signed in: {{ user }}</span>
+        <span class="avatar" title="Signed in as {{ user }}">{{ user[:2] }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="status-body" hx-get="/partials/status" hx-trigger="every 60s" hx-swap="innerHTML">
+      {% include "partials/status.html" %}
+    </div>
+    <div class="page-end"></div>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap"><span>ops01 · Management LAN · read-only</span><span>Refreshes every 60 s</span></div>
+  </footer>
+</body>
+</html>
