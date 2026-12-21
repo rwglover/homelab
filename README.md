@@ -52,7 +52,7 @@ flowchart LR
 | ROOTCA01 | Offline root CA (powered off) | Windows Server 2025 | Servers |
 | RWGCMD01 | Management workstation and automation host (Lenovo ThinkPad, 16 GB, not domain-joined) | Windows 11 Pro | Management, 172.20.10.20 |
 | ops01 | Ops portal (LXC) | Debian 13, Caddy | Management, 172.20.10.30 |
-| MGMT01 | Tier 0 management VM *(being built)* | Windows Server 2025 | Servers |
+| MGMT01 | Tier 0 management VM *(planned)* | Windows Server 2025 | Servers |
 | WEB-01 | Web server and SSO *(planned)* | Debian, nginx, Keycloak | DMZ |
 | Wazuh | Security monitoring *(planned)* | Ubuntu 24.04 | Servers |
 | gw01 | Cloud WireGuard gateway and backup target | Debian 12 on Vultr | Cloud, tunnel 172.20.98.2 |

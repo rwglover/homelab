@@ -28,7 +28,7 @@ flowchart TB
         dc01["DC01<br/>AD DS + DNS<br/>Server 2025 Core<br/>172.20.20.10"]
         ca01["CA01<br/>Enterprise issuing CA<br/>172.20.20.11"]
         rootca["ROOTCA01<br/>offline root CA<br/>(powered off)"]
-        mgmt01["MGMT01<br/>Tier 0 admin VM<br/>(being built)"]
+        mgmt01["MGMT01<br/>Tier 0 admin VM<br/>(planned)"]
         wazuh["Wazuh<br/>security monitoring<br/>(planned)"]
     end
 

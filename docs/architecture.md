@@ -36,7 +36,7 @@ The lab uses 172.20.0.0/16, carved into one /24 per zone (the third octet matche
 | Zone | Contents | Policy |
 |---|---|---|
 | LAN / Management | Proxmox, firewall GUI, management workstation, ops portal | Admin access only |
-| VLAN 20 SERVERS | DC01, CA01, ROOTCA01, MGMT01 | Reached only on the ports each service needs |
+| VLAN 20 SERVERS | DC01, CA01, ROOTCA01, MGMT01 (planned) | Reached only on the ports each service needs |
 | VLAN 30 CLIENTS | Domain workstations | Can reach AD/DNS and the CA's enrollment and revocation endpoints |
 | VLAN 40 DMZ | WEB-01, change-dev01 (planned) | Outbound to DC01 on TCP 636 (LDAPS) only [022] |
 | Cloud | gw01, DC02 | Site-to-site tunnel started by fw01; DC02 has no public interface |
