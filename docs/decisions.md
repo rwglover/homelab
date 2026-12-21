@@ -374,3 +374,22 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 **Why:** One management workstation is simpler to keep patched and audit, and it saves pve01 the memory of another VM. Trade-off: automation and day-to-day admin now share one machine, so a compromise of RWGCMD01 reaches both. Until MGMT01 exists, its SSH key also reaches DC01 and CA01 [015], so it is treated as Tier 0 until then.
 
 **Verified:** 2026-12-21: hostname RWGCMD01, Lenovo ThinkPad, 16 GB, Windows 11 Pro, in WORKGROUP. Ethernet has 172.20.10.20 from the static mapping, Wi-Fi is disconnected, and Tailscale is up. Pending: confirm the SSH key and the dc01 and ca01 aliases [015] are on the ThinkPad, and that the old XPS no longer holds that key.
+
+## 025 – Monitoring server: Zabbix 8.0 LTS on mon01 (planned)
+
+**Date:** 2026-12-21
+
+**Context:** Roadmap Phase 3 ("See") needs one place that polls the lab, takes SNMP from fw01 and pve01, and feeds Grafana dashboards for uptime, bandwidth and disk. The choice was LibreNMS or Zabbix. pve01 has about 12 GB of RAM free, and Wazuh's 8 GB [019] waits for the 32 GB upgrade.
+
+**Decision:**
+- Zabbix 8.0 LTS (released 5 November 2026, full support to November 2029) with PostgreSQL, on mon01: an unprivileged Debian 13 LXC on pve01 (container 111, 2 vCPU, 3 GB RAM, 24 GB on local-lvm) on the Management LAN at 172.20.10.31.
+- Caddy terminates TLS for https://mon01.lab.rwglover.com with a CA01 Web Server certificate, like ops01 [016]. Zabbix's nginx (8080), server and agent 2 listen on 127.0.0.1 only. The path /grafana/ is kept for Grafana on 127.0.0.1:3000 in the same container (Phase 3 item 4).
+- Read-only credentials only: pve01 is polled through the Proxmox API with its own token, `zabbix@pve!monitor`, role PVEAuditor (not the portal's token). SNMP uses one read-only SNMPv3 user (decision 026, planned). Grafana reads Zabbix through an API token for a user whose role allows `*.get` methods only and has no web UI access. Zabbix 8.0 turns API access off by default, so only that role gets it.
+- The lab root and issuing CA are added to mon01's trust store, because Zabbix 8.0 templates check HTTPS certificates.
+- First hosts: mon01 itself (Zabbix agent 2), pve01 (Proxmox VE by HTTP), fw01 (ICMP now, SNMP once decision 026 is in place), the GS308E switch (ICMP only; it has no SNMP), DC01 (ICMP and TCP 389) and CA01 (ICMP and TCP 80). The TCP checks catch a paused VM, which the Proxmox API still reports as running.
+- No Zabbix agent on DC01, CA01 or any other Tier 0 host in this decision. An agent there would make mon01 part of Tier 0, so that needs its own entry.
+- mon01 joins the nightly backup job once `backup1` exists [017].
+
+**Why:** Grafana reads Zabbix directly through the maintained Zabbix plugin (6.13.0 is tested against Zabbix 8.0), while LibreNMS keeps graphs in RRD files and would need an InfluxDB or Prometheus export, costing more RAM. Zabbix also has a Proxmox API template and Windows agents for later. 8.0 rather than 7.0 because this is a fresh install and 8.0 is supported two years longer. On the Management LAN mon01 reaches fw01 and pve01 without new rules, and nothing in the DMZ gains a path in [009]. Trade-off: one LXC holds Zabbix, PostgreSQL and Grafana, so losing it loses all three until a restore.
+
+**Verified:** Not built. Pending: the container, Zabbix reachable at https://mon01.lab.rwglover.com with a trusted certificate, pve01 data arriving through the read-only token, and the CA01 TCP 80 check going red while CA01 is paused. Steps: [runbooks/mon01-zabbix.md](runbooks/mon01-zabbix.md).
