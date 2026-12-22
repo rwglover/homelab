@@ -430,4 +430,4 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Why:** Tier 0 changes are rare, so slower access for a while costs little. Trade-off: less convenient administration until MGMT01 is built.
 
-**Verified:** 2026-12-22: key removed from DC01 and CA01. Pending: the same check on DC02.
+**Verified:** 2026-12-22: `Set-Tier0SshKeys.ps1`, run on DC01 and CA01, lists 0 administrator keys on each. On pve01, root accepts only the host's own key. Pending: the same check on DC02.
