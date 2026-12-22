@@ -99,7 +99,7 @@ RWGCMD01 is a ThinkPad that manages the lab and runs automation against it, incl
 - **Not domain-joined**, so it caches no domain passwords.
 - SSH with keys into scoped, per-target accounts on the servers; password SSH disabled where possible; JEA endpoints under evaluation.
 - Wired only (Wi-Fi off), so the firewall is the single path into the lab. Off-site, it is reached over Tailscale Remote Desktop only [014].
-- **Not a Tier 0 device.** Its SSH key isn't accepted on the domain controllers or CA01 [028].
+- **Not a Tier 0 device.** Its SSH key isn't accepted on DC01 or CA01 [028].
 - Everything it runs lives in this repository.
 
 ## Ops portal

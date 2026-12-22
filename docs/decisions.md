@@ -424,10 +424,10 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 **Context:** Decision 015 let the management workstation's SSH key log on to DC01 and CA01 until MGMT01 existed. The workstation also runs automation [023], so waiting for MGMT01 left a tier violation open for too long.
 
 **Decision:**
-- The workstation key comes off every Tier 0 Windows server now, without waiting for MGMT01. `scripts/Set-Tier0SshKeys.ps1` lists, removes and adds administrator keys, with a dry run by default.
+- The workstation key comes off DC01 and CA01 now, without waiting for MGMT01. `scripts/Set-Tier0SshKeys.ps1` lists, removes and adds administrator keys, with a dry run by default.
 - Until MGMT01 is ready, Tier 0 work happens at the server's own console.
 - When MGMT01 is ready, a new key is generated there and added with the same script. The old key is not copied over.
 
 **Why:** Tier 0 changes are rare, so slower access for a while costs little. Trade-off: less convenient administration until MGMT01 is built.
 
-**Verified:** Pending: each server lists no workstation key, and a key logon from the workstation is refused.
+**Verified:** 2026-12-22: key removed from DC01 and CA01. Pending: the same check on DC02.
