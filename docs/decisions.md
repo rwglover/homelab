@@ -231,7 +231,9 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 - Added `dc01` and `ca01` aliases to RWGCMD01's SSH client config, logging in as t0-rglover.
 - Planned replacement: build MGMT01, generate a Tier 0 key there, then remove RWGCMD01's key from both servers' `administrators_authorized_keys`.
 
-**Why:** It stops the Domain Admin password being typed for every session until MGMT01 exists. Trade-off: until then, RWGCMD01 is acting as a Tier 0 device, which the tier model [007] doesn't allow. It's reachable from off-site over Remote Desktop through Tailscale [014], so whoever controls it and knows the key's passphrase can reach Domain Admin. Because the key sits in the shared administrators file, it's accepted for any administrator account on those servers, not only t0-rglover. Key logons also don't use NTLM, so Protected Users may not restrict them the way it blocked RDP in [011]. The Tier 0 logon restrictions have to be tested against SSH key logons, not just interactive sign-ins.
+**Why:** It avoided typing the Domain Admin password for every session until MGMT01 exists. Trade-off: a workstation key was accepted for Tier 0, which the tier model [007] doesn't allow, so this was only ever temporary. Tier 0 logon restrictions have to be tested against SSH key logons, not just interactive sign-ins.
+
+**Superseded** by [028].
 
 **Verified:** `ssh -o BatchMode=yes` to DC01 and CA01 returned each server's hostname without a password prompt.
 
@@ -371,7 +373,7 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 - It takes on AGENT01's role too: it runs automation, including an AI assistant, with key-based SSH and no domain passwords cached. No AGENT01 VM is built, and the `agent01` SSH alias is removed from `scripts/Initialize-RWGCMD01.ps1`.
 - The Dell XPS leaves the lab's host list. What happens to it is still open.
 
-**Why:** One management workstation is simpler to keep patched and audit, and it saves pve01 the memory of another VM. Trade-off: automation and day-to-day admin now share one machine, so a compromise of RWGCMD01 reaches both. Until MGMT01 exists, its SSH key also reaches DC01 and CA01 [015], so it is treated as Tier 0 until then.
+**Why:** One management workstation is simpler to keep patched and audit, and it saves pve01 the memory of another VM. Trade-off: automation and day-to-day admin now share one machine, so a compromise of RWGCMD01 reaches both. That is why it must not hold Tier 0 credentials [028].
 
 **Verified:** 2026-12-21: hostname RWGCMD01, Lenovo ThinkPad, 16 GB, Windows 11 Pro, in WORKGROUP. Ethernet has 172.20.10.20 from the static mapping, Wi-Fi is disconnected, and Tailscale is up. Pending: confirm the SSH key and the dc01 and ca01 aliases [015] are on the ThinkPad, and that the old XPS no longer holds that key.
 
@@ -414,3 +416,18 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 - Fixes found while building it: the package's default `manager` user (read/write, no authentication required) was deleted. The fw01 host in Zabbix needed an SNMP interface added next to its placeholder Agent interface. The template's "DHCP server is not running" trigger is disabled on fw01 only, because pfSense now runs Kea and the template looks for ISC `dhcpd`.
 
 **Verified:** 2026-12-22: from mon01, an SNMPv3 authPriv `snmpget` returned sysName `fw01.lab.rwglover.com` and `snmpwalk` listed 11 interfaces (`re0`, `re0.20`, `re0.30`, `re0.40`, `re1`, `tun_wg0`, `tun_wg1` and system interfaces). A v2c query with community `public` timed out. Zabbix polls fw01 with `PFSense by SNMP`. `net-snmpd` is running and the LAN rule `mon01 SNMP poll to fw01 (decision 026)` is in place.
+
+## 028 – Workstation SSH key removed from Tier 0 servers
+
+**Date:** 2026-12-22
+
+**Context:** Decision 015 let the management workstation's SSH key log on to DC01 and CA01 until MGMT01 existed. The workstation also runs automation [023], so waiting for MGMT01 left a tier violation open for too long.
+
+**Decision:**
+- The workstation key comes off every Tier 0 Windows server now, without waiting for MGMT01. `scripts/Set-Tier0SshKeys.ps1` lists, removes and adds administrator keys, with a dry run by default.
+- Until MGMT01 is ready, Tier 0 work happens at the server's own console.
+- When MGMT01 is ready, a new key is generated there and added with the same script. The old key is not copied over.
+
+**Why:** Tier 0 changes are rare, so slower access for a while costs little. Trade-off: less convenient administration until MGMT01 is built.
+
+**Verified:** Pending: each server lists no workstation key, and a key logon from the workstation is refused.

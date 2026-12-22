@@ -29,7 +29,7 @@ flowchart LR
 | **Cloud site** | Site-to-site WireGuard that fw01 starts outbound to gw01 on Vultr, with gw01's nftables ruleset kept in this repo. DC02 replicates with DC01 from its own AD site and has no public interface [018]. |
 | **Off-site backups** | DC01's system state goes nightly, encrypted with restic, to an append-only store on gw01 [020]. |
 | **Endpoint** | The first domain-joined Windows 11 client left the domain to become the management workstation [014], so a domain test client VM will confirm workstation autoenrollment. |
-| **Management workstation** | RWGCMD01, a standalone ThinkPad on the Management LAN: wired only, trusts the lab PKI by importing the CA chain, key-based SSH, no domain passwords cached. Its SSH key counts as Tier 0 until MGMT01 exists [014, 015, 023]. |
+| **Management workstation** | RWGCMD01, a standalone ThinkPad on the Management LAN: wired only, trusts the lab PKI by importing the CA chain, key-based SSH, no domain passwords cached. It is not a Tier 0 device: Tier 0 logons belong on DC01, CA01 and MGMT01 [014, 023, 028]. |
 | **Ops portal** | [`portal/`](portal/README.md): FastAPI + HTMX page showing CRL and certificate expiry and Proxmox health, with read-only credentials only. Tested in CI and running on ops01. |
 
 ## Hardware

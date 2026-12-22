@@ -60,7 +60,7 @@ Admin accounts follow the Microsoft tier model [007]. Each person gets separate 
 
 | Tier | Account pattern | Scope |
 |---|---|---|
-| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used only on DC01 over SSH or from the Tier 0 management VM. |
+| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used only at a Tier 0 server's console or from the Tier 0 management VM [028]. |
 | Tier 1 | `t1-<user>` | Member servers |
 | Tier 2 | `t2-<user>` | Workstations (local admin on clients) |
 | Standard | `<user>` | Day-to-day work, no admin rights |
@@ -99,7 +99,7 @@ RWGCMD01 is a ThinkPad that manages the lab and runs automation against it, incl
 - **Not domain-joined**, so it caches no domain passwords.
 - SSH with keys into scoped, per-target accounts on the servers; password SSH disabled where possible; JEA endpoints under evaluation.
 - Wired only (Wi-Fi off), so the firewall is the single path into the lab. Off-site, it is reached over Tailscale Remote Desktop only [014].
-- Until MGMT01 exists, its SSH key logs on to DC01 and CA01 [015]. That key is a Tier 0 credential, so RWGCMD01 is treated as a Tier 0 device until the key moves to MGMT01.
+- **Not a Tier 0 device.** Its SSH key isn't accepted on the domain controllers or CA01 [028].
 - Everything it runs lives in this repository.
 
 ## Ops portal
