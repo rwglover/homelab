@@ -403,7 +403,7 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Decision:**
 - fw01 runs the NET-SNMP package with SNMPv3 only, bound to the LAN address (172.20.10.1) on UDP 161. The built-in SNMP service stays off. A LAN rule passes UDP 161 to the firewall from alias `MON01` only.
-- pve01 needs no SNMP: mon01 already reads it through the Proxmox API with a read-only token [025]. If per-interface counters are wanted later, it runs Debian `snmpd` with SNMPv3 only, bound to 172.20.10.10 (optional runbook part).
+- pve01 needs no SNMP: mon01 already reads it through the Proxmox API with a read-only token [025]. If per-interface counters are wanted later, it runs Debian `snmpd` with SNMPv3 only, bound to 172.20.10.10 (optional runbook part). On 2026-12-22 the choice was to skip it.
 - One read-only user, `monitor`, at authPriv (SHA, AES-128). No v1 or v2c communities anywhere. The passwords live in the password manager and on the devices only, never in Git.
 - The switch is monitored by ICMP ping only. Per-VLAN bandwidth comes from fw01's interface counters, which see everything that crosses the trunk.
 - No SNMP traps. Events go through syslog.

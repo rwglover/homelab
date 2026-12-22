@@ -134,7 +134,7 @@ If `PFSense by SNMP` isn't in the template list, search Templates for `pfsense` 
 
 ## Part 4 (optional): SNMPv3 on pve01 (15 min)
 
-Skip this unless you want per-interface counters for pve01 (`vmbr0`, VM taps). The Proxmox API template already gives CPU, memory, storage and VM status. If you do it, add `Linux by SNMP` and an SNMPv3 interface on 172.20.10.10 to the `pve01` host in Zabbix, with the same settings as 3.2.
+Skipped on 2026-12-22 (decision 026). Kept here in case you later want per-interface counters for pve01 (`vmbr0`, VM taps). The Proxmox API template already gives CPU, memory, storage and VM status. If you do it, add `Linux by SNMP` and an SNMPv3 interface on 172.20.10.10 to the `pve01` host in Zabbix, with the same settings as 3.2.
 
 
 All commands run in **bash on pve01** as root (web UI > pve01 > Shell, or SSH).
