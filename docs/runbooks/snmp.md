@@ -23,7 +23,7 @@ Do one part at a time. Each part ends with a check.
 | pve01 (optional, Part 4) | Debian `snmpd` | v3 authPriv only | 172.20.10.10 UDP 161 | Same subnet as mon01; Proxmox firewall rule if it's on |
 | Switch (Netgear GS308E) | None. A "Plus" switch has no SNMP agent | n/a | n/a | Ping only (done in [025]) |
 
-- One SNMPv3 user, `monitor`, read-only, on both devices. Auth SHA, privacy AES (128). Both passwords at least 12 characters, different from each other, kept in the password manager. **Never commit them.**
+- One SNMPv3 user, `monitor`, read-only. Auth SHA, privacy AES (128). Both passwords at least 12 characters, different from each other, kept in the password manager. **Never commit them.**
 - No v1 or v2c community anywhere. The built-in pfSense SNMP service (Services > SNMP) stays **off**.
 - SNMP traps are out of scope. Syslog covers events (separate runbook).
 - Bandwidth per VLAN comes from fw01's interfaces (`ifHCInOctets` / `ifHCOutOctets` on LAN, each VLAN, WAN, `tun_wg0` and `tun_wg1`). The switch can't give per-port counters.
@@ -51,23 +51,31 @@ All in the fw01 web UI, `https://172.20.10.1`.
 
 **2.2 Make sure the built-in service is off.** Services > SNMP: **Enable** unticked. Save if you changed it. Two agents can't both own UDP 161.
 
-**2.3 Configure NET-SNMP.** Services > NET-SNMP.
+> **Turn off browser autofill on these forms.** On 2026-12-22 the password manager filled the fw01 login into NET-SNMP fields twice: the privacy **Passphrase** and the user's **Base OID**. A filled Base OID gives the user an empty view, so every query answers "No Such Object". Check every box before you click Save.
 
-- General tab: **Enable** ticked. Leave other defaults. Save.
-- Host Information tab: System Location `Lab rack`, System Contact `lab admin`. Save. (No real address or email, rule 4.)
-- Users tab: Add.
-  - Username: `monitor`
-  - Type: Read-only
-  - Auth type: SHA, Password: the auth password from Part 1
-  - Privacy protocol: AES, Password: the privacy password
-  - Minimum security level: Privacy (authPriv)
-  - Save.
-- Communities tab: leave **empty**. Delete any entry that is there.
-- Agent / Server tab: bind to **LAN** only, protocol UDP, port 161. Save.
+**2.3 General tab (don't enable yet).** Services > NET-SNMP > General. Leave **Enable snmpd** unticked. Under **Interface Binding** set Transport `UDP`, IP Address/Hostname `172.20.10.1`, Port `161`. Don't click **+ Add** (that adds a second binding). Leave Engine ID Type `Firewall IPv4 Address`, both certificates `None`, and the rate limits at `0`. Save.
 
-The tab and field names above come from the package's documentation and forum posts, not from this fw01. If a field is named differently, stop and check before guessing.
+**2.4 Users tab.** The package creates a default `manager` user with **Read/Write** access and a minimum security level of **Unauthenticated**. Delete it (🗑️). Then **+ Add**:
 
-**2.4 Firewall rule.** Firewall > Aliases. If `MON01` is already there (from the mon01 build), use it. If not, Add:
+| Field | Value |
+|---|---|
+| Username | `monitor` |
+| Entry Type | `User Entry (USM)` |
+| Description | `Zabbix on mon01, read-only (decision 026)` |
+| Read/Write Access | Read Only |
+| Base OID | empty |
+| Authentication Type | `SHA`, Password = auth password |
+| Privacy Protocol | `AES`, Passphrase = privacy password (if left blank, the auth password is reused) |
+| Min USM Security Level | Private (encryption required) |
+| Certificate Mapping section | defaults |
+
+Save, then Save on the Users list.
+
+**2.5 Communities tab:** must be empty. Delete any entry.
+
+**2.6 Turn it on.** General tab > tick **Enable snmpd** > Save. Status > Services: `net-snmpd` green. `net-snmptrapd` stays red: traps aren't used.
+
+**2.7 Firewall rule.** Firewall > Aliases. If `MON01` is already there (from the mon01 build), use it. If not, Add:
 
 - Name: `MON01`
 - Description: `mon01 Zabbix monitoring server 172.20.10.31`
@@ -82,7 +90,7 @@ Then Firewall > Rules > LAN > Add (top):
 
 If the LAN tab still has the default "allow LAN to any" rule, this rule changes nothing today. It is there so SNMP keeps working when that rule is narrowed in Phase 4.
 
-**2.5 Check.** Status > Services: `netsnmpd` shows running. Diagnostics > Sockets: something is listening on `172.20.10.1:161` UDP, and not on the WAN address.
+**2.8 Check (optional).** Diagnostics > Sockets: UDP 161 is bound to `172.20.10.1` only, not the WAN address.
 
 ---
 
@@ -120,15 +128,19 @@ snmpget -v2c -c public 172.20.10.1 1.3.6.1.2.1.1.5.0
 
 Then delete the file, so the passwords live only in Zabbix and the password manager: `rm ~/.snmp/snmp.conf`
 
+Result on 2026-12-22: sysName `fw01.lab.rwglover.com`, and 11 interfaces: `re0` (LAN, the VLAN parent), `re1`, `enc0`, `lo0`, `pflog0`, `pfsync0`, `tun_wg0`, `re0.20`, `re0.30`, `re0.40`, `tun_wg1`. v2c timed out.
+
 **3.2 Switch on the template** in the Zabbix web UI (`https://mon01.lab.rwglover.com`): Data collection > Hosts > `fw01`.
 
-- Interfaces > SNMP (172.20.10.1, port 161): SNMP version SNMPv3, Security name `monitor`, Security level authPriv, Authentication protocol SHA1, Privacy protocol AES128, and the two passwords. Leave Context name empty.
+- Interfaces: the mon01 build gave fw01 an **Agent** interface only (a placeholder for ping). Click **Add > SNMP** and keep the Agent row, or the template fails with "a host interface of type SNMP is required". On the SNMP row: IP 172.20.10.1, port 161, SNMP version SNMPv3, Security name `monitor`, Security level authPriv, Authentication protocol SHA1, Privacy protocol AES128, and the two passwords. Leave Context name empty.
 - Templates: add `PFSense by SNMP`. Keep ICMP Ping.
 - Update.
 
 **Check:** after about 5 minutes the host's availability icon turns green (SNMP), and Monitoring > Latest data for fw01 shows interface traffic. Send the interface names to the Grafana dashboards work.
 
 If `PFSense by SNMP` isn't in the template list, search Templates for `pfsense` and stop to check before picking another.
+
+**False alarm: "PFSense: DHCP server is not running".** pfSense now serves DHCP with Kea, and the template looks for the old ISC `dhcpd` process. Confirm DHCP is green in fw01 Status > Services, then disable that trigger on the fw01 host only: Data collection > Hosts > fw01 > Triggers, filter `DHCP`, click **Enabled** so it shows **Disabled**. Never change the template itself.
 
 ---
 
