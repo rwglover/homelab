@@ -1,6 +1,6 @@
 # Plan: central syslog for fw01, DC01 and DC02
 
-Roadmap item: Phase 3 "See", *send syslog from fw01 and the DCs to one place*. Decision 027. It depends on mon01, the Zabbix server from decision 025, which is being written in parallel and isn't merged yet.
+Roadmap item: Phase 3 "See", *send syslog from fw01 and the DCs to one place*. Decision 027. It depends on mon01, the Zabbix server from decision 025, live since 2026-12-22 ([runbook](../docs/runbooks/mon01-zabbix.md)).
 
 Every step on fw01, DC01 and DC02 is done by T-Bone by hand. An agent never runs them (CLAUDE.md rule 1).
 
@@ -38,7 +38,7 @@ pfSense filters traffic where it enters fw01, so each sender needs a pass rule o
 
 | Item | Where | Name | Description |
 |---|---|---|---|
-| Host alias 172.20.10.31 | Firewall > Aliases > IP | `MON01`: already made by the mon01 runbook [025], so skip it if it exists | `mon01 Zabbix monitoring server 172.20.10.31` |
+| Host alias 172.20.10.31 | Firewall > Aliases > IP | `MON01`: already on fw01 from the SNMP work [026], so reuse it | `mon01 Zabbix monitoring server 172.20.10.31` |
 | Pass rule: TCP, source 172.20.20.10, destination `MON01` port 514 | Firewall > Rules > SERVERS, above any block rules | `DC01 syslog to mon01` | `DC01 -> mon01 TCP 514 syslog [027]` |
 | Pass rule: TCP, source alias `DC02`, destination `MON01` port 514 | Firewall > Rules > VULTR (tun_wg1), above any block rules | `DC02 syslog to mon01` | `DC02 -> mon01 TCP 514 syslog via tunnel [027]` |
 
@@ -49,7 +49,7 @@ pfSense rules have only a Description field. Type the Description text there, an
 One phase at a time. Each ends with a check that has to pass before the next one starts.
 
 ### Phase 0: Ready
-Done when: mon01 answers at 172.20.10.31 and the Zabbix web UI works [025]. `DC02` alias exists on fw01 [018].
+Done (2026-12-22): mon01 is live with Zabbix agent 2, so the `zabbix` group exists [025]. fw01 has the `MON01` [026] and `DC02` [018] aliases.
 
 ### Phase 1: Receiver on mon01 (bash on mon01, about 10 min)
 1. `apt install -y rsyslog` (the Debian LXC template logs to journald only).
