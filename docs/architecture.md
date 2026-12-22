@@ -137,7 +137,7 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 | Area | Current | Planned |
 |---|---|---|
 | Backups | One-off vzdump of DC01 and CA01 to the VM disk (not restore-tested); runbook ready [017]. Nightly off-site system state of DC01 to gw01, running since 2026-12-20 [020] | Nightly backups of DC01, CA01 and MGMT01 to a dedicated 1 TB drive, protected copies of ROOTCA01, monthly offline drive, quarterly DC01 restore test ([runbook](runbooks/proxmox-backup.md)), and a tested restore of the off-site copy [020] |
-| Monitoring | Ops portal live on ops01 (`portal/`: CRL, certificate and Proxmox status) [016] | Zabbix 8.0 LTS on mon01 ([runbook](runbooks/mon01-zabbix.md)) [025] with Grafana, SNMP and syslog. Alerts on DC health, firewall, disk, WireGuard handshakes |
+| Monitoring | Ops portal live on ops01 (`portal/`: CRL, certificate and Proxmox status) [016]. Zabbix 8.0 LTS on mon01 polling pve01 (read-only token), fw01, the switch, DC01 and CA01, with alerts when DC01's LDAP or CA01's HTTP stops answering ([runbook](runbooks/mon01-zabbix.md)) [025] | Grafana, SNMP and syslog. Alerts on DC health, firewall, disk, WireGuard handshakes |
 | Security | Defender on Windows hosts | Wazuh with Sysmon, tier-aware containment [019] |
 | Config as code | PowerShell scripts in Git | VM templates (cloud-init, sysprep), Terraform with the Proxmox provider, Ansible, Pester and PSScriptAnalyzer in GitHub Actions |
 | Drift | None | Weekly `Get-ADDrift.ps1`: privileged group baseline, dcdiag summary, stale computers |

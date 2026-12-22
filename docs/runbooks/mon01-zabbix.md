@@ -250,6 +250,8 @@ ICMP can also be blocked by Windows Firewall on DC01 and CA01. Don't open it the
 
 **Pause test** (bash, pve01, done by you, not an agent): use CA01, not DC01, so AD and DNS keep running. `qm suspend 102`, wait 3 minutes, check that Zabbix shows a problem for CA01 TCP 80 while Proxmox still lists 102 as running, then `qm resume 102`. Then resync CA01's clock (PowerShell on CA01: `w32tm /resync`).
 
+The simple check items need triggers to raise a problem: on CA01, `CA01 HTTP 80 down`, High, `last(/CA01/net.tcp.service[http,,80])=0`; on DC01, `DC01 LDAP 389 down`, High, `last(/DC01/net.tcp.service[ldap,,389])=0`. CA01 drops ICMP at its own Windows Firewall, so unlink the ICMP Ping template from the CA01 host (host > Templates > Unlink and clear, never on the template itself).
+
 ## Part 9: Move the ops portal onto mon01 (last, once mon01 is stable)
 
 The portal keeps its URL, certificate, basic auth and Proxmox token; only the box changes. ops01 stays powered off for a week as the fallback before it is destroyed.
