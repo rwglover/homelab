@@ -1,0 +1,50 @@
+# /etc/caddy/Caddyfile on mon01 (Debian 13, caddy from the Debian repo). Decision 025.
+# Zabbix's nginx listens on 127.0.0.1:8080 and Grafana (Phase 3 item 4) on
+# 127.0.0.1:3000. zabbix_server (10051) and agent 2 (10050) use ListenIP=127.0.0.1,
+# so Caddy on 443 is the only listener on the network.
+{
+	admin off
+	auto_https disable_redirects
+}
+
+mon01.lab.rwglover.com:443, 172.20.10.31:443 {
+	# Part 4 of the runbook starts with "tls internal" (Caddy's own CA, browser
+	# warning) so the Zabbix setup wizard can run. Part 6 swaps in the CA01 cert:
+	tls /etc/caddy/certs/mon01.crt /etc/caddy/certs/mon01.key
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# Grafana, served from a sub-path (root_url .../grafana/, serve_from_sub_path true).
+	handle /grafana/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	# Zabbix web UI. It has its own login; Caddy adds no basic auth.
+	handle {
+		reverse_proxy 127.0.0.1:8080
+	}
+}
+
+# Part 9 of the runbook (after mon01 is stable): the ops portal moves here from
+# ops01 and keeps its own name, certificate and basic auth. Uncomment then.
+# ops01.lab.rwglover.com:443 {
+# 	tls /etc/caddy/certs/ops01.crt /etc/caddy/certs/ops01.key
+# 	import /etc/caddy/basic_auth.caddy
+# 	header {
+# 		Strict-Transport-Security "max-age=31536000"
+# 		X-Content-Type-Options "nosniff"
+# 		X-Frame-Options "DENY"
+# 		Referrer-Policy "no-referrer"
+# 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+# 		-Server
+# 	}
+# 	reverse_proxy 127.0.0.1:8000 {
+# 		header_up X-Portal-User {http.auth.user.id}
+# 	}
+# }

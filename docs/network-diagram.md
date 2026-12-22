@@ -22,6 +22,7 @@ flowchart TB
         pve01["pve01<br/>Proxmox VE 9<br/>172.20.10.10"]
         win11["RWGCMD01<br/>management workstation, ThinkPad<br/>Windows 11, not domain-joined<br/>172.20.10.20"]
         ops01["ops01<br/>ops portal, Debian LXC<br/>172.20.10.30"]
+        mon01["mon01<br/>Zabbix 8.0 + Grafana, Debian LXC<br/>172.20.10.31"]
     end
 
     subgraph v20["VLAN 20 SERVERS: 172.20.20.0/24"]
@@ -64,19 +65,20 @@ flowchart TB
     win11 -. "TCP 80 CRL/AIA" .-> ca01
     ops01 -. "TCP 80 CRLs" .-> ca01
     ops01 -. "TCP 636 cert expiry check" .-> dc01
+    mon01 -. "ICMP, TCP 389 / 80 checks" .-> dc01
     web01 -. "TCP 636 LDAPS only (planned)" .-> dc01
     changedev -. "TCP 636 LDAPS only (planned)" .-> dc01
     dc01 <-. "AD replication only" .-> dc02
 ```
 
-DC01, CA01, ROOTCA01, MGMT01, Wazuh, WEB-01 and change-dev01 are VMs on pve01, and ops01 is an LXC container there. RWGCMD01 is a physical ThinkPad; it took over the planned AGENT01 jump host's role [023]. gw01 and DC02 run on Vultr; public addresses are left out of this repo. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
+DC01, CA01, ROOTCA01, MGMT01, Wazuh, WEB-01 and change-dev01 are VMs on pve01, and ops01 and mon01 are LXC containers there. RWGCMD01 is a physical ThinkPad; it took over the planned AGENT01 jump host's role [023]. gw01 and DC02 run on Vultr; public addresses are left out of this repo. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
 
 ## Address plan
 
 | Network | Subnet | Gateway | Purpose |
 |---|---|---|---|
 | Lab supernet | 172.20.0.0/16 | | Everything in the lab |
-| LAN / Management | 172.20.10.0/24 | 172.20.10.1 | Hypervisor (.10), firewall GUI (.1), management workstation (.20), ops portal (.30). DHCP pool .100 to .200, static mappings outside it |
+| LAN / Management | 172.20.10.0/24 | 172.20.10.1 | Hypervisor (.10), firewall GUI (.1), management workstation (.20), ops portal (.30), monitoring server (.31, planned). DHCP pool .100 to .200, static mappings outside it |
 | VLAN 20 SERVERS | 172.20.20.0/24 | fw01 | Domain controller, CAs, management VM, Wazuh (planned) |
 | VLAN 30 CLIENTS | 172.20.30.0/24 | 172.20.30.1 | Domain workstations |
 | VLAN 40 DMZ | 172.20.40.0/24 | 172.20.40.1 | Internet-facing services |
@@ -95,6 +97,7 @@ flowchart LR
     W["WireGuard peers"] -- "any to 172.20.0.0/16" --> L["Lab"]
     O["ops01"] -- "80 CRLs" --> CA
     O -- "636 cert expiry check" --> DC
+    M["mon01"] -- "ICMP, 389, 80 checks" --> DC
     F["fw01"] -- "WireGuard outbound" --> G["gw01 / DC02"]
     DC <-. "AD replication over the tunnel" .-> G
     W -. "blocked" .-> G

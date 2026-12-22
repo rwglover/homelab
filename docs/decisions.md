@@ -375,7 +375,27 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Verified:** 2026-12-21: hostname RWGCMD01, Lenovo ThinkPad, 16 GB, Windows 11 Pro, in WORKGROUP. Ethernet has 172.20.10.20 from the static mapping, Wi-Fi is disconnected, and Tailscale is up. Pending: confirm the SSH key and the dc01 and ca01 aliases [015] are on the ThinkPad, and that the old XPS no longer holds that key.
 
-## 026 – SNMPv3 on fw01 and pve01; the switch gets ping only (planned)
+## 025 – Monitoring server: Zabbix 8.0 LTS on mon01
+
+**Date:** 2026-12-21
+
+**Context:** Roadmap Phase 3 ("See") needs one place that polls the lab, takes SNMP from fw01 and pve01, and feeds Grafana dashboards for uptime, bandwidth and disk. The choice was LibreNMS or Zabbix. pve01 has about 12 GB of RAM free, and Wazuh's 8 GB [019] waits for the 32 GB upgrade.
+
+**Decision:**
+- Zabbix 8.0 LTS (released 5 November 2026, full support to November 2029) with PostgreSQL, on mon01: an unprivileged Debian 13 LXC on pve01 (container 111, 2 vCPU, 3 GB RAM, 24 GB on local-lvm) on the Management LAN at 172.20.10.31.
+- Caddy terminates TLS for https://mon01.lab.rwglover.com with a CA01 Web Server certificate, like ops01 [016]. Zabbix's nginx (8080), server and agent 2 listen on 127.0.0.1 only. The path /grafana/ is kept for Grafana on 127.0.0.1:3000 in the same container (Phase 3 item 4).
+- Read-only credentials only: pve01 is polled through the Proxmox API with its own token, `zabbix@pve!monitor`, role PVEAuditor (not the portal's token). SNMP uses one read-only SNMPv3 user (decision 026, planned). Grafana reads Zabbix through an API token for a user whose role allows `*.get` methods only and has no web UI access. Zabbix 8.0 turns API access off by default, so only that role gets it.
+- The lab root and issuing CA are added to mon01's trust store, because Zabbix 8.0 templates check HTTPS certificates.
+- First hosts: mon01 itself (Zabbix agent 2), pve01 (Proxmox VE by HTTP), fw01 (ICMP now, SNMP once decision 026 is in place), the GS308E switch (ICMP only; it has no SNMP), DC01 (ICMP and TCP 389) and CA01 (ICMP and TCP 80). The TCP checks catch a paused VM, which the Proxmox API still reports as running.
+- No Zabbix agent on DC01, CA01 or any other Tier 0 host in this decision. An agent there would make mon01 part of Tier 0, so that needs its own entry.
+- Last step, once mon01 is stable: the ops portal [016] moves from ops01 onto mon01 and ops01 (container 110) is removed. The portal keeps its name https://ops01.lab.rwglover.com (the DNS override points at 172.20.10.31), its certificate, its basic auth and its own token, and listens on 127.0.0.1:8000 behind mon01's Caddy.
+- mon01 joins the nightly backup job once `backup1` exists [017].
+
+**Why:** Grafana reads Zabbix directly through the maintained Zabbix plugin (6.13.0 is tested against Zabbix 8.0), while LibreNMS keeps graphs in RRD files and would need an InfluxDB or Prometheus export, costing more RAM. Zabbix also has a Proxmox API template and Windows agents for later. 8.0 rather than 7.0 because this is a fresh install and 8.0 is supported two years longer. On the Management LAN mon01 reaches fw01 and pve01 without new rules, and nothing in the DMZ gains a path in [009]. Trade-off: one LXC holds Zabbix, PostgreSQL, Grafana and later the portal, so losing it loses all of them until a restore, and it holds both read-only Proxmox tokens. Merging saves a container to patch and back up, and the portal stays read-only, so the trade was accepted (2026-12-21).
+
+**Verified:** 2026-12-21: mon01 built (container 111, Zabbix 8.0.0, PostgreSQL 17). nginx, server and agent listen on 127.0.0.1 only. https://mon01.lab.rwglover.com opens from RWGCMD01 with a CA01 certificate (RequestId 13); the temporary SERVERS → mon01 TCP 8000 rule for the CSR pull was deleted. A `host.get` call with the Grafana API token returned hosts. pve01 is polled with `zabbix@pve!monitor` (Audit privileges only), and discovery found the node and VMs 101–104. 2026-12-22: fw01, the GS308E, DC01 and CA01 added. fw01, the switch and DC01 answer ICMP; CA01's Windows Firewall drops ICMP, so CA01 has only its TCP 80 check (not opened on CA01, which is Tier 0). DC01 TCP 389 and CA01 TCP 80 pass with no new fw01 rules, so the MON01 rules in the runbook weren't needed. High triggers `DC01 LDAP 389 down` and `CA01 HTTP 80 down` added. Pause test: with CA01 suspended (`qm suspend 102`), Proxmox still reported it as running and Zabbix raised `CA01 HTTP 80 down` within a minute. Pending: Part 9 (portal move) after a week of stable running, and mon01 in the nightly backup job once `backup1` exists. Steps: [runbooks/mon01-zabbix.md](runbooks/mon01-zabbix.md).
+
+## 026 – SNMPv3 on fw01; pve01 optional, the switch ping only (planned)
 
 **Date:** 2026-12-21
 
@@ -383,12 +403,12 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Decision:**
 - fw01 runs the NET-SNMP package with SNMPv3 only, bound to the LAN address (172.20.10.1) on UDP 161. The built-in SNMP service stays off. A LAN rule passes UDP 161 to the firewall from alias `MON01` only.
-- pve01 runs Debian `snmpd` with SNMPv3 only, bound to 172.20.10.10.
-- One read-only user, `monitor`, on both, at authPriv (SHA, AES-128). No v1 or v2c communities anywhere. The passwords live in the password manager and on the devices only, never in Git.
+- pve01 needs no SNMP: mon01 already reads it through the Proxmox API with a read-only token [025]. If per-interface counters are wanted later, it runs Debian `snmpd` with SNMPv3 only, bound to 172.20.10.10 (optional runbook part).
+- One read-only user, `monitor`, at authPriv (SHA, AES-128). No v1 or v2c communities anywhere. The passwords live in the password manager and on the devices only, never in Git.
 - The switch is monitored by ICMP ping only. Per-VLAN bandwidth comes from fw01's interface counters, which see everything that crosses the trunk.
 - No SNMP traps. Events go through syslog.
 - Steps: [runbooks/snmp.md](runbooks/snmp.md).
 
-**Why:** v3 authPriv keeps a sniffed poll from giving away a reusable secret or the device data. A read-only user fits rule 2. Binding to the Management LAN keeps the agents off WAN, the VLANs and the tunnels, and mon01 sits on the same subnet, so no inter-VLAN path is opened. Trade-off: the switch gives no per-port counters or errors. Replacing it with an SNMP-capable switch (such as the GS308T line) would need its own decision.
+**Why:** v3 authPriv keeps a sniffed poll from giving away a reusable secret or the device data. A read-only user fits rule 2. Not adding an agent to pve01 keeps one less listening service on the hypervisor. Binding to the Management LAN keeps the agent off WAN, the VLANs and the tunnels, and mon01 sits on the same subnet, so no inter-VLAN path is opened. Trade-off: the switch gives no per-port counters or errors. Replacing it with an SNMP-capable switch (such as the GS308T line) would need its own decision.
 
-**Verified:** Pending: mon01 isn't built yet.
+**Verified:** Pending: mon01 is live since 2026-12-22 [025]; the fw01 steps haven't been run.
