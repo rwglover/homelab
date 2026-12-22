@@ -24,7 +24,9 @@ Roadmap Phase 3 ("See"), item 1. Decision [025](../decisions.md).
 | Network | `vmbr0` untagged (Management LAN), 172.20.10.31/24, gateway and DNS 172.20.10.1 |
 | Software | Zabbix 8.0 LTS server, frontend and agent 2; PostgreSQL 17; nginx on 127.0.0.1:8080; Caddy on 443 |
 
-> Open the mon01 shell with `pct enter 111` (bash on pve01). You are root there, and the Debian template has no `sudo`, so commands use `runuser`.
+> Open the mon01 shell with `pct enter 111` (bash on pve01). You are root there, and the Debian template has no `sudo` or `curl`, so commands use `runuser` and `wget`.
+>
+> Paste one code block at a time and check its output. When a block starts with `read -rs`, paste that line alone, then the secret, then the rest: pasted all at once, `read` swallows the next line.
 
 ---
 
@@ -110,7 +112,9 @@ systemctl restart nginx php8.4-fpm
 ss -tlnp | grep -E ':8080|:10051|:10050'
 ```
 
-Good: all three show `127.0.0.1` (8080 nginx, 10051 server, 10050 agent), nothing on `0.0.0.0` or `*`.
+Good: all three show `127.0.0.1` (8080 nginx, 10051 server, 10050 agent), nothing on `0.0.0.0` or `*`. If 10050 shows `*`, the agent's `ListenIP` line is missing: check with `grep -n ListenIP /etc/zabbix/zabbix_agent2.conf`.
+
+Also set the agent's name to the host name Part 8 uses: `sed -i 's/^Hostname=Zabbix server$/Hostname=mon01/' /etc/zabbix/zabbix_agent2.conf && systemctl restart zabbix-agent2`.
 
 ## Part 4: Caddy with a temporary certificate, then the setup wizard (bash, mon01)
 
@@ -153,10 +157,19 @@ openssl req -new -newkey rsa:2048 -nodes -keyout mon01.key -out mon01.req \
 chown root:caddy mon01.key && chmod 640 mon01.key
 ```
 
-Sign `mon01.req` on CA01 with the Web Server template, put the result in `/etc/caddy/certs/mon01.crt` (PEM), put the original `tls` line back, and restart Caddy:
+Get the request to CA01 the way it was done on 2026-12-21: a temporary fw01 rule on SERVERS (pass TCP, source 172.20.20.11, destination 172.20.10.31 port 8000, Description `TEMP CSR pull mon01 - delete`), `cp mon01.req /root/csr/ && python3 -m http.server 8000 --bind 172.20.10.31 --directory /root/csr` on mon01 (the key stays in `/etc/caddy/certs`), then in PowerShell on CA01:
+
+```powershell
+cd C:\
+iwr http://172.20.10.31:8000/mon01.req -OutFile mon01.req -UseBasicParsing
+certreq -submit -attrib "CertificateTemplate:WebServer" -config "$env:COMPUTERNAME\RWG Issuing CA 01" mon01.req mon01.cer
+copy mon01.cer C:\PKI\mon01.crt
+```
+
+Stop the Python server, delete the temporary rule, `wget -O /etc/caddy/certs/mon01.crt http://172.20.20.11/CertEnroll/mon01.crt`, put the original `tls` line back, and restart Caddy:
 
 ```bash
-sed -i 's|^\ttls internal|\ttls /etc/caddy/certs/mon01.crt /etc/caddy/certs/mon01.key|' /etc/caddy/Caddyfile
+sed -i 's|^\( *\)tls internal|\1tls /etc/caddy/certs/mon01.crt /etc/caddy/certs/mon01.key|' /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile && systemctl restart caddy
 ```
 
@@ -171,7 +184,7 @@ Then split it into one file per CA and trust them (bash, mon01):
 
 ```bash
 cd /usr/local/share/ca-certificates
-awk '/BEGIN CERT/{n++} {print > ("rwg-lab-ca-" n ".crt")}' /root/lab-ca-chain.pem
+awk '/BEGIN CERT/{n++} n{print > ("rwg-lab-ca-" n ".crt")}' /root/lab-ca-chain.pem
 for f in rwg-lab-ca-*.crt; do openssl x509 -in "$f" -noout -subject; done
 update-ca-certificates
 ```
@@ -196,13 +209,13 @@ The token command prints the secret once. It goes only into the pve01 host's `{$
 **7.2 Grafana API role** (Zabbix UI, Users > User roles > Create):
 
 - Name: `Grafana read-only`, User type: User
-- Access to UI elements: untick all
-- API access: on. API methods: Allow list, `*.get` and `apiinfo.version`
+- Access to UI elements: Dashboards only (Zabbix requires at least one; the user group's Frontend access Disabled still blocks sign-in)
+- API access: on. API methods: Allow list, `*.get` (`apiinfo.version` needs no login, so it isn't listed)
 - Access to actions: untick all
 
 **7.3 Group and user** (Users > User groups, then Users):
 
-- Group `Grafana readers`: Frontend access Disabled; Host permissions: all host groups, Read.
+- Group `Grafana readers`: Enabled ticked, Frontend access Disabled; Host permissions: Add, select all host groups, Read.
 - User `grafana`: group `Grafana readers`, role `Grafana read-only`, a random password nobody keeps.
 - Users > API tokens > Create: user `grafana`, name `grafana-dashboards`, no expiry for now. Copy the token into the password manager for the Grafana thread.
 
@@ -218,6 +231,10 @@ Data collection > Hosts > Create host, one per row:
 | `sw01-gs308e` | Agent 172.20.10.x (switch address) | ICMP Ping | No SNMP on this model |
 | `DC01` | Agent 172.20.20.10 | ICMP Ping | Plus a simple check item `net.tcp.service[ldap,,389]` |
 | `CA01` | Agent 172.20.20.11 | ICMP Ping | Plus a simple check item `net.tcp.service[http,,80]` |
+
+After adding pve01, its discovery rules first run up to an hour later and can show a stale 401. Run Items > `Cluster: Get node data` and `Cluster: Get user data` > Execute now, then Discovery > all rules > Execute now.
+
+On the Global view dashboard, delete the Geomap widget: OpenStreetMap blocks tiles when no referrer is sent, and Caddy sends `no-referrer`.
 
 The agent interfaces on fw01, the switch, DC01 and CA01 are placeholders for ICMP and simple checks only; no agent is installed on them.
 
