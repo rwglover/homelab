@@ -395,6 +395,26 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Verified:** 2026-12-21: mon01 built (container 111, Zabbix 8.0.0, PostgreSQL 17). nginx, server and agent listen on 127.0.0.1 only. https://mon01.lab.rwglover.com opens from RWGCMD01 with a CA01 certificate (RequestId 13); the temporary SERVERS → mon01 TCP 8000 rule for the CSR pull was deleted. A `host.get` call with the Grafana API token returned hosts. pve01 is polled with `zabbix@pve!monitor` (Audit privileges only), and discovery found the node and VMs 101–104. 2026-12-22: fw01, the GS308E, DC01 and CA01 added. fw01, the switch and DC01 answer ICMP; CA01's Windows Firewall drops ICMP, so CA01 has only its TCP 80 check (not opened on CA01, which is Tier 0). DC01 TCP 389 and CA01 TCP 80 pass with no new fw01 rules, so the MON01 rules in the runbook weren't needed. High triggers `DC01 LDAP 389 down` and `CA01 HTTP 80 down` added. Pause test: with CA01 suspended (`qm suspend 102`), Proxmox still reported it as running and Zabbix raised `CA01 HTTP 80 down` within a minute. Pending: Part 9 (portal move) after a week of stable running, and mon01 in the nightly backup job once `backup1` exists. Steps: [runbooks/mon01-zabbix.md](runbooks/mon01-zabbix.md).
 
+## 026 – SNMPv3 on fw01; no SNMP on pve01, ping only for the switch
+
+**Date:** 2026-12-21
+
+**Context:** Phase 3 of the roadmap needs fw01, pve01 and the switch polled by the monitoring server, mon01 (Zabbix, 172.20.10.31) [025]. pfSense's built-in SNMP service (`bsnmpd`) supports only v1 and v2c, which send a plain-text community. The Netgear GS308E is a "Plus" switch and has no SNMP agent at all.
+
+**Decision:**
+- fw01 runs the NET-SNMP package with SNMPv3 only, bound to the LAN address (172.20.10.1) on UDP 161. The built-in SNMP service stays off. A LAN rule passes UDP 161 to the firewall from alias `MON01` only.
+- pve01 needs no SNMP: mon01 already reads it through the Proxmox API with a read-only token [025]. If per-interface counters are wanted later, it runs Debian `snmpd` with SNMPv3 only, bound to 172.20.10.10 (optional runbook part). On 2026-12-22 the choice was to skip it.
+- One read-only user, `monitor`, at authPriv (SHA, AES-128). No v1 or v2c communities anywhere. The passwords live in the password manager and on the devices only, never in Git.
+- The switch is monitored by ICMP ping only. Per-VLAN bandwidth comes from fw01's interface counters, which see everything that crosses the trunk.
+- No SNMP traps. Events go through syslog.
+- Steps: [runbooks/snmp.md](runbooks/snmp.md).
+
+**Why:** v3 authPriv keeps a sniffed poll from giving away a reusable secret or the device data. A read-only user fits rule 2. Not adding an agent to pve01 keeps one less listening service on the hypervisor. Binding to the Management LAN keeps the agent off WAN, the VLANs and the tunnels, and mon01 sits on the same subnet, so no inter-VLAN path is opened. Trade-off: the switch gives no per-port counters or errors. Replacing it with an SNMP-capable switch (such as the GS308T line) would need its own decision.
+
+- Fixes found while building it: the package's default `manager` user (read/write, no authentication required) was deleted. The fw01 host in Zabbix needed an SNMP interface added next to its placeholder Agent interface. The template's "DHCP server is not running" trigger is disabled on fw01 only, because pfSense now runs Kea and the template looks for ISC `dhcpd`.
+
+**Verified:** 2026-12-22: from mon01, an SNMPv3 authPriv `snmpget` returned sysName `fw01.lab.rwglover.com` and `snmpwalk` listed 11 interfaces (`re0`, `re0.20`, `re0.30`, `re0.40`, `re1`, `tun_wg0`, `tun_wg1` and system interfaces). A v2c query with community `public` timed out. Zabbix polls fw01 with `PFSense by SNMP`. `net-snmpd` is running and the LAN rule `mon01 SNMP poll to fw01 (decision 026)` is in place.
+
 ## 027 – Central syslog on mon01 (planned)
 
 **Date:** 2026-12-21
