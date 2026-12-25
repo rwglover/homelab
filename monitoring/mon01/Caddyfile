@@ -1,7 +1,9 @@
 # /etc/caddy/Caddyfile on mon01 (Debian 13, caddy from the Debian repo). Decision 025.
 # Zabbix's nginx listens on 127.0.0.1:8080 and Grafana (Phase 3 item 4) on
 # 127.0.0.1:3000. zabbix_server (10051) and agent 2 (10050) use ListenIP=127.0.0.1,
-# so Caddy on 443 is the only listener on the network.
+# so Caddy on 443 is the only TCP web listener on the network. rsyslog also
+# listens on UDP and TCP 514 for fw01, DC01 and DC02 only (decision 027,
+# monitoring/syslog/mon01/10-remote.conf).
 {
 	admin off
 	auto_https disable_redirects
