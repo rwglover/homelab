@@ -1,6 +1,6 @@
 # Plan: central syslog for fw01, DC01 and DC02
 
-Roadmap item: Phase 3 "See", *send syslog from fw01 and the DCs to one place*. Decision 027. It depends on mon01, the Zabbix server from decision 025, live since 2026-12-22 ([runbook](../docs/runbooks/mon01-zabbix.md)).
+Roadmap item: Phase 3 "See", *send syslog from fw01 and the DCs to one place*. Decision 027. **Built 2026-12-23/24.** It depends on mon01, the Zabbix server from decision 025, live since 2026-12-22 ([runbook](../docs/runbooks/mon01-zabbix.md)).
 
 Every step on fw01, DC01 and DC02 is done by T-Bone by hand. An agent never runs them (CLAUDE.md rule 1).
 
@@ -93,13 +93,17 @@ The Vultr console can't paste, so the files come from DC01 over SMB, which the A
 Done when: the same grep finds both in `/var/log/remote/dc02/`.
 
 ### Phase 6: Alerts in Zabbix (Zabbix web UI)
-Log items on the mon01 host (Zabbix agent 2, active checks), each with a trigger. Zabbix allows a regular expression in the file name only, so each DC gets its own item (shown for dc01; repeat with dc02). The patterns are anchored to the start of the message (after the timestamp, host and tag), so a user name such as `EventID=1102` inside an event can't fake an alert. Check them against a real line from Phase 4 first:
-- `logrt["/var/log/remote/dc01/^[0-9-]+\.log$","^\S+ \S+ \S+ EventID=4740 "]`: account locked out (Warning)
-- `logrt["/var/log/remote/dc01/^[0-9-]+\.log$","^\S+ \S+ \S+ EventID=(1102|4719|4794) "]`: audit log cleared, audit policy changed or DSRM password set (High)
-- `logrt["/var/log/remote/fw01/^[0-9-]+\.log$","webConfigurator authentication error"]`: failed fw01 web login (Warning)
-- `vfs.fs.size[/,pused]` above 80%: the log volume is filling (Warning)
+Built 2026-12-24 as three log items on the mon01 host (Zabbix agent (active), type Log, 30s), each with a `count(<item>,10m)>0` trigger that clears on its own. Zabbix allows a regular expression in the file name only, so each DC gets its own item. The patterns are anchored to the start of the message (after the timestamp, host and tag), so a user name such as `EventID=1102` inside an event can't fake an alert. mon01's default Linux template already alerts on a filling disk.
 
-Done when: a test lockout on a throwaway account raises the trigger. Then delete the account.
+| Item | Key | Trigger | Severity |
+|---|---|---|---|
+| `DC01 security alert events` | `logrt["/var/log/remote/dc01/^[0-9-]+\.log$","^\S+ \S+ \S+ EventID=(1102\|4719\|4740\|4794) "]` | `DC01 lockout, audit log cleared or audit/DSRM change` | High |
+| `DC02 security alert events` | same, `dc02` | `DC02 lockout, audit log cleared or audit/DSRM change` | High |
+| `fw01 web login failures` | `logrt["/var/log/remote/fw01/^[0-9-]+\.log$","webConfigurator authentication error"]` | `fw01 failed web login` | Warning |
+
+The first plan had separate lockout and audit items; they were merged to keep the list short.
+
+Done (2026-12-24): a wrong-password sign-in to fw01 raised `fw01 failed web login`. Still to test: a lockout on a throwaway account raises the DC trigger (then delete the account).
 
 ## Rollback
 
