@@ -126,6 +126,7 @@ flowchart LR
 
 - **No inbound connection from the internet.** The upstream router can't forward ports, so fw01 opens the tunnel outbound and keeps it alive. gw01 is the only cloud host with a public address, and its own address gets no path into the lab. Only AD replication (DC02 ↔ DC01) and the backup upload (DC01 → gw01) cross the tunnel.
 - **Two different protections.** DC02 is a live replica in its own AD site, so the domain survives losing DC01. Separate nightly system-state backups, sent by `scripts/Backup-SystemStateOffsite.ps1` to an append-only restic store on gw01 [020], cover the case a replica can't: a bad change that replicates everywhere. restic encrypts on DC01, and the key never goes to gw01.
+- **The same store also takes RWGCMD01 and the GitHub repos.** `scripts/Backup-WorkstationOffsite.ps1` sends them daily with their own login and password, so neither machine can read the other's backups [028].
 - **DC02 and gw01 are Tier 0.** The cloud account uses MFA, and DC02 is never rolled back from a provider snapshot, which would cause a USN rollback. If it breaks, it is rebuilt and promoted again.
 
 ## Security monitoring (planned)

@@ -21,6 +21,16 @@ Status (2026-12-19): gw01 is built, the tunnel from fw01 is up, `nftables.conf` 
 6. On DC01 (PowerShell as t0): `scripts\Install-OffsiteBackup.ps1` for a dry run, then `-Commit`. It asks for the `dc01` password from step 4 and shows the repository password once. Save that in your password manager.
 7. On DC01: `Start-ScheduledTask -TaskName 'RWG Offsite Backup'`, then read the newest log in `C:\Tools\restic\logs`.
 
+## Add another machine (decision 028)
+
+Each machine gets its own login, and `--private-repos` limits it to its own folder. On gw01 (bash, as root), and choose a password when asked:
+
+```bash
+htpasswd -B /srv/backup/.htpasswd rwgcmd01
+```
+
+rest-server picks up the new login within about 30 seconds, with no restart. Then on RWGCMD01 (PowerShell as administrator, from your own account): `scripts\Install-WorkstationBackup.ps1` for a dry run, then `-Commit`.
+
 ## Why append-only
 
 DC01 can add snapshots but can't delete or rewrite them. If DC01 is compromised, the attacker gets the rest-server login but still can't wipe the off-site copies. The repository password never sits on gw01, so whoever gets into gw01 can't read the backups either.
@@ -32,6 +42,8 @@ Pruning has to run on gw01 itself, because the network path is append-only. Inst
 ```bash
 runuser -u rest-server -- restic -r /srv/backup/dc01 --no-cache forget --tag systemstate --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --prune
 ```
+
+For RWGCMD01's repository, run the same command with `/srv/backup/rwgcmd01`, `--tag workstation` and that repository's own password.
 
 Running it as `rest-server` keeps the repository files owned by the service account.
 
