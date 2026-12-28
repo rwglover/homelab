@@ -449,4 +449,22 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Why:** It reuses the server, the tool and the append-only rule that [020] already proved, so there is nothing new to run. A mirror alone would copy a bad force-push. The restic snapshots behind it keep the older history. Trade-off: RWGCMD01's SSH key [015] is now also stored on gw01, encrypted with a password gw01 never sees, and gw01 is Tier 0 already.
 
-**Verified:** 2026-12-28: fw01's first Auto Config Backup is listed on its Restore tab. The backup script ran in a Linux sandbox with restic 0.20.0 and rest-server 0.15.0 (without VSS, and with a local Git server standing in for GitHub): backup, 5% check, restore, and a clone from the restored mirror all worked. A missing repository or folder gave a warning, and a missing restic repository gave a failure. Pending: the first run on RWGCMD01 and a restore test from it.
+**Verified:** 2026-12-28: fw01's first Auto Config Backup is listed on its Restore tab. The backup script ran in a Linux sandbox with restic 0.20.0 and rest-server 0.15.0 (without VSS, and with a local Git server standing in for GitHub): backup, 5% check, restore, and a clone from the restored mirror all worked. A missing repository or folder gave a warning, and a missing restic repository gave a failure. Then on RWGCMD01, with the scheduled task: the first run finished with event 1000, and a restore of `C:\Admin` and the homelab mirror from gw01 passed. D: is a BitLocker data drive, so it needs auto-unlock, or `D:\repos` is skipped with a warning after a restart.
+
+## 029 – Off-site backup of the issuing CA
+
+**Date:** 2026-12-28
+
+**Context:** CA01 holds the issuing CA's key and database, and its only backup is one old image on the same disk as the VM [017]. A full VM image doesn't fit on gw01's 40 GB volume, and waiting for the backup disk leaves the key with no second copy.
+
+**Decision:**
+- CA01 exports what a rebuild needs every night at 04:00: the CA database, the certificate and key (`.p12`), the CertSvc registry configuration, the published template list, `CAPolicy.inf` and `C:\PKI`. restic sends it to rest-server on gw01 over the same append-only path as DC01 [020], with its own login (`ca01`), repository and password.
+- The export sits in a folder only SYSTEM and Administrators can read, and is deleted as soon as the upload ends, whether it worked or not.
+- The `.p12` password is the restic repository password, so there is one secret to keep.
+- CA01 downloads nothing. `restic.exe` is copied from RWGCMD01 and its SHA-256 is checked before it is installed.
+- New fw01 rule on SERVERS: CA01 → gw01 (172.20.98.2) on TCP 8000 only.
+- `scripts/Install-CABackup.ps1` sets it up (dry run by default). `scripts/Backup-CAOffsite.ps1` runs as SYSTEM. The nightly VM image of CA01 [017] still comes with the backup disk.
+
+**Why:** The key and database are small and are the part that can't be recreated. With them, the same CA can be rebuilt on a new server and every certificate it issued stays valid. Trade-off: the issuing CA's key now also exists off-site, encrypted twice with a password that gw01 never sees. gw01 is Tier 0 already, and if the key were ever exposed, the offline root can revoke this CA and sign a new one.
+
+**Verified:** In a Linux sandbox with the CA cmdlets replaced by stand-ins: upload, 5% check, staging cleanup after success and after failure, and a failure when the database is missing from the export. Pending: the first run on CA01 and a restore test of the files.
