@@ -21,7 +21,7 @@ Status (2026-12-19): gw01 is built, the tunnel from fw01 is up, `nftables.conf` 
 6. On DC01 (PowerShell as t0): `scripts\Install-OffsiteBackup.ps1` for a dry run, then `-Commit`. It asks for the `dc01` password from step 4 and shows the repository password once. Save that in your password manager.
 7. On DC01: `Start-ScheduledTask -TaskName 'RWG Offsite Backup'`, then read the newest log in `C:\Tools\restic\logs`.
 
-## Add another machine (decision 028)
+## Add another machine (decisions 028, 029)
 
 Each machine gets its own login, and `--private-repos` limits it to its own folder. On gw01 (bash, as root), and choose a password when asked:
 
@@ -30,6 +30,8 @@ htpasswd -B /srv/backup/.htpasswd rwgcmd01
 ```
 
 rest-server picks up the new login within about 30 seconds, with no restart. Then on RWGCMD01 (PowerShell as administrator, from your own account): `scripts\Install-WorkstationBackup.ps1` for a dry run, then `-Commit`.
+
+For CA01, use the login `ca01`, add the fw01 rule from decision 029, then run `scripts\Install-CABackup.ps1` on CA01 with `restic.exe` and `Backup-CAOffsite.ps1` next to it.
 
 ## Why append-only
 
@@ -43,7 +45,7 @@ Pruning has to run on gw01 itself, because the network path is append-only. Inst
 runuser -u rest-server -- restic -r /srv/backup/dc01 --no-cache forget --tag systemstate --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --prune
 ```
 
-For RWGCMD01's repository, run the same command with `/srv/backup/rwgcmd01`, `--tag workstation` and that repository's own password.
+For RWGCMD01's repository, run the same command with `/srv/backup/rwgcmd01`, `--tag workstation` and that repository's own password. For CA01's, use `/srv/backup/ca01` and `--tag ca`.
 
 Running it as `rest-server` keeps the repository files owned by the service account.
 
@@ -57,3 +59,14 @@ C:\Tools\restic\restic.exe restore latest --target E:\restore
 ```
 
 restic keeps the drive letter as a folder, so this lands in `E:\restore\E\WindowsImageBackup`. Move that `WindowsImageBackup` folder to the root of a spare volume (wbadmin only looks there), then run `wbadmin get versions -backupTarget:E:` and restore the system state in Directory Services Restore Mode. Practise this on an isolated VLAN (Phase 2 restore test). Never restore over a DC while DC02 is replicating.
+
+### Restore the issuing CA (decision 029)
+
+On a rebuilt CA01 (same hostname, joined to the domain, in PowerShell as Administrator), restore the newest `ca` snapshot with restic as above into an empty folder. Then follow Microsoft's CA migration steps:
+
+1. Install the AD CS role with the existing key: import the `.p12` (its password is the restic repository password).
+2. Restore the database with `Restore-CARoleService`.
+3. Compare `certsvc-configuration.reg` with the new server before importing it, then restart `certsvc`.
+4. Copy `PKI` back to `C:\PKI`, publish the templates listed in `published-templates.txt`, and publish a new CRL.
+
+Don't run the old and the rebuilt CA01 at the same time.
