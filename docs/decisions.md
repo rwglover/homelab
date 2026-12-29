@@ -484,3 +484,22 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 **Why:** Push-only, as in [027]: mon01 gets no login on, or path into, a Tier 0 host or gw01. The line holds only a number and a job name, so no paths, errors or secrets leave the machine. Silence raises an alert too, so a broken sender can't hide. Trade-offs: the line is clear text on lab VLANs, and whoever controls a sender or mon01 could fake a good result, so restore tests still matter. fw01's Auto Config Backup isn't covered.
 
 **Verified:** In a Linux sandbox: the send function from all three scripts reached rsyslog with this config, each line landed in the right folder, and the item pattern matched all of them. With nothing listening on port 514 the function returned without an error. On mon01, `rsyslogd -N1` crashed when all four TCP senders were on one `$AllowedSender` line and passed with two lines, so the config uses two. Pending: the template import, and a success, a failure and a silence alert on the real machines.
+
+## 031 – Grafana dashboards for uptime, bandwidth and disk on mon01
+
+**Date:** 2026-12-28
+
+**Context:** Roadmap Phase 3 ends with dashboards for uptime, bandwidth and disk. Zabbix on mon01 already collects the data [025, 026, 027], and decision 025 kept `/grafana/` on mon01's Caddy for this.
+
+**Decision:**
+- Grafana OSS 13 from Grafana's apt repository, in the mon01 container, listening on 127.0.0.1:3000 only. Caddy serves it at https://mon01.lab.rwglover.com/grafana/ with the existing CA01 certificate. Settings are `GF_*` variables in `/etc/default/grafana-server`. Sign-up and anonymous access are off, and the admin password lives in the password manager.
+- Grafana reads Zabbix through the Zabbix plugin (alexanderzobnin-zabbix-app) with the read-only API token from 025. Grafana holds no credential for any lab host.
+- Three dashboards, kept as JSON in `monitoring/grafana/` and imported by hand: Lab uptime (the home dashboard), Lab bandwidth and Lab disk.
+- Liveness comes from the TCP and ICMP checks, not the Proxmox status, because Proxmox reports a paused VM as running.
+- Out of scope: Windows guest disk space (needs an agent on Tier 0 hosts), DC02 and gw01 (needs a tunnel rule), per-port switch counters (the GS308E has no SNMP).
+- Steps: [runbooks/grafana.md](runbooks/grafana.md).
+
+**Why:** Grafana in the same container adds no new listener on the network and no firewall path. Read-only API access means a compromised Grafana can see monitoring data but change nothing in Zabbix or the lab. Keeping the dashboards in Git makes them reviewable and rebuildable. Trade-off: one more service in mon01, which already holds Zabbix and syslog, so losing mon01 loses the dashboards too until a restore.
+
+**Verified:** 2026-12-28: Grafana 13.4.1 installed and listening on 127.0.0.1:3000. The Zabbix data source test returned Zabbix API 8.0.1. All three dashboards show live data. fw01's SNMP items had stopped at about 18:46 MT with "Bad parse of ASN.1 type", while a hand `snmpget` from mon01 worked. Re-entering the SNMPv3 passphrases on the Zabbix host and restarting zabbix-server fixed it. No alert fired for that gap, so the fw01 "no SNMP data" trigger needs checking. Pause test: with CA01 suspended (`qm suspend 102`), the CA01 tile went red and `CA01 HTTP 80 down` (High) showed in Active problems within about a minute, while Proxmox still reported Running.
+
