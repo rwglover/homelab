@@ -25,6 +25,7 @@ This document explains how the lab is put together and why. Each major choice ha
 | PKI | AD CS: offline root + enterprise issuing CA |
 | Remote access | WireGuard on pfSense; Tailscale on the management workstation only |
 | Ops portal | FastAPI + HTMX behind Caddy on ops01, read-only [016] |
+| Monitoring | Zabbix 8.0 LTS, Grafana and rsyslog on mon01, read-only [025, 027, 031] |
 | Web (planned) | Debian, nginx, Keycloak federated to AD over LDAPS [009] |
 | Cloud site | Vultr: Debian gateway gw01 and DC02, reached by outbound WireGuard [018] |
 | Security monitoring (planned) | Wazuh all-in-one plus a small tier-aware responder [019] |
@@ -35,7 +36,7 @@ The lab uses 172.20.0.0/16, carved into one /24 per zone (the third octet matche
 
 | Zone | Contents | Policy |
 |---|---|---|
-| LAN / Management | Proxmox, firewall GUI, management workstation, ops portal | Admin access only |
+| LAN / Management | Proxmox, firewall GUI, management workstation, ops portal, monitoring server | Admin access only |
 | VLAN 20 SERVERS | DC01, CA01, ROOTCA01, MGMT01 (planned) | Reached only on the ports each service needs |
 | VLAN 30 CLIENTS | Domain workstations | Can reach AD/DNS and the CA's enrollment and revocation endpoints |
 | VLAN 40 DMZ | WEB-01, change-dev01 (planned) | Outbound to DC01 on TCP 636 (LDAPS) only [022] |
@@ -60,7 +61,7 @@ Admin accounts follow the Microsoft tier model [007]. Each person gets separate 
 
 | Tier | Account pattern | Scope |
 |---|---|---|
-| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used only on DC01 over SSH or from the Tier 0 management VM. |
+| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used at a Tier 0 server's console, over SSH with a password until MGMT01 is ready, then only from MGMT01 [032]. |
 | Tier 1 | `t1-<user>` | Member servers |
 | Tier 2 | `t2-<user>` | Workstations (local admin on clients) |
 | Standard | `<user>` | Day-to-day work, no admin rights |
@@ -99,7 +100,7 @@ RWGCMD01 is a ThinkPad that manages the lab and runs automation against it, incl
 - **Not domain-joined**, so it caches no domain passwords.
 - SSH with keys into scoped, per-target accounts on the servers; password SSH disabled where possible; JEA endpoints under evaluation.
 - Wired only (Wi-Fi off), so the firewall is the single path into the lab. Off-site, it is reached over Tailscale Remote Desktop only [014].
-- Until MGMT01 exists, its SSH key logs on to DC01 and CA01 [015]. That key is a Tier 0 credential, so RWGCMD01 is treated as a Tier 0 device until the key moves to MGMT01.
+- Its SSH key is no longer accepted on DC01 or CA01 [032]. Tier 0 passwords are still typed on it for some SSH sessions, so it is treated as a Tier 0 device until MGMT01 takes over.
 - Everything it runs lives in this repository.
 
 ## Ops portal
@@ -124,7 +125,7 @@ flowchart LR
     dc01 -. "system-state backup" .-> gw
 ```
 
-- **No inbound connection from the internet.** The upstream router can't forward ports, so fw01 opens the tunnel outbound and keeps it alive. gw01 is the only cloud host with a public address, and its own address gets no path into the lab. Only AD replication (DC02 ↔ DC01) and the backup upload (DC01 → gw01) cross the tunnel.
+- **No inbound connection from the internet.** The upstream router can't forward ports, so fw01 opens the tunnel outbound and keeps it alive. gw01 is the only cloud host with a public address, and its own address gets no path into the lab. Only AD replication (DC02 ↔ DC01), backup uploads (DC01, CA01 and RWGCMD01 → gw01) and DC02's syslog to mon01 cross the tunnel.
 - **Two different protections.** DC02 is a live replica in its own AD site, so the domain survives losing DC01. Separate nightly system-state backups, sent by `scripts/Backup-SystemStateOffsite.ps1` to an append-only restic store on gw01 [020], cover the case a replica can't: a bad change that replicates everywhere. restic encrypts on DC01, and the key never goes to gw01.
 - **The same store also takes RWGCMD01 and the GitHub repos.** `scripts/Backup-WorkstationOffsite.ps1` sends them daily with their own login and password, so neither machine can read the other's backups [028]. CA01 sends its database, key and configuration nightly the same way (`scripts/Backup-CAOffsite.ps1`) [029]. Each job reports its result to mon01, where Zabbix is set to alert on a failure or on silence (being rolled out) [030].
 - **DC02 and gw01 are Tier 0.** The cloud account uses MFA, and DC02 is never rolled back from a provider snapshot, which would cause a USN rollback. If it breaks, it is rebuilt and promoted again.
@@ -137,7 +138,7 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 
 | Area | Current | Planned |
 |---|---|---|
-| Backups | One-off vzdump of DC01 and CA01 to the VM disk (not restore-tested); runbook ready [017]. Nightly off-site system state of DC01 to gw01, running since 2026-12-20 [020] | Nightly backups of DC01, CA01 and MGMT01 to a dedicated 1 TB drive, protected copies of ROOTCA01, monthly offline drive, quarterly DC01 restore test ([runbook](runbooks/proxmox-backup.md)), and a tested restore of the off-site copy [020] |
+| Backups | One-off vzdump of DC01 and CA01 to the VM disk (not restore-tested); runbook ready [017]. Nightly off-site system state of DC01 to gw01, running since 2026-12-20, with a file-level restore test passed [020]. Daily off-site backups of CA01's database and key [029] and of RWGCMD01 with the GitHub repos [028] | Nightly backups of DC01, CA01 and MGMT01 to a dedicated 1 TB drive, protected copies of ROOTCA01, monthly offline drive and a quarterly DC01 restore test ([runbook](runbooks/proxmox-backup.md)) |
 | Monitoring | Ops portal live on ops01 (`portal/`: CRL, certificate and Proxmox status) [016]. Zabbix 8.0 LTS on mon01 polling pve01 (read-only token), fw01 (SNMPv3, per-interface traffic [026]), the switch (ping), DC01 and CA01, with alerts when DC01's LDAP or CA01's HTTP stops answering ([runbook](runbooks/mon01-zabbix.md)) [025]. Syslog from fw01, DC01 and DC02 to rsyslog on mon01, with alerts on lockouts, a cleared audit log and failed fw01 web logins [027]. Grafana dashboards for uptime, bandwidth and disk at https://mon01.lab.rwglover.com/grafana/ ([runbook](runbooks/grafana.md)) [031] | Alerts on DC health, firewall, disk, WireGuard handshakes |
 | Security | Defender on Windows hosts | Wazuh with Sysmon, tier-aware containment [019] |
 | Config as code | PowerShell scripts in Git | VM templates (cloud-init, sysprep), Terraform with the Proxmox provider, Ansible, Pester and PSScriptAnalyzer in GitHub Actions |

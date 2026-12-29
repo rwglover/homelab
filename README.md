@@ -9,7 +9,7 @@ A self-hosted lab built to practise systems administration the way it's done at 
 ```mermaid
 flowchart LR
     up["Upstream network"] --> fw["pfSense firewall<br/>VLANs + WireGuard"]
-    fw --> mg["Management<br/>Proxmox, workstation,<br/>ops portal"]
+    fw --> mg["Management<br/>Proxmox, workstation,<br/>ops portal, monitoring"]
     fw --> sv["Servers<br/>AD DS, AD CS"]
     fw --> cl["Clients<br/>domain workstations"]
     fw --> dz["DMZ<br/>web + SSO (planned)"]
@@ -27,9 +27,10 @@ flowchart LR
 | **Remote access** | WireGuard on pfSense with per-device peers and dynamic DNS. Tailscale on the management workstation for off-site Remote Desktop, since the upstream router can't forward ports. |
 | **DNS** | fw01 forwards upstream queries over DNS over TLS, because the upstream router intercepts and rewrites plain DNS [021]. |
 | **Cloud site** | Site-to-site WireGuard that fw01 starts outbound to gw01 on Vultr, with gw01's nftables ruleset kept in this repo. DC02 replicates with DC01 from its own AD site and has no public interface [018]. |
-| **Off-site backups** | DC01's system state goes nightly, encrypted with restic, to an append-only store on gw01 [020]. |
+| **Off-site backups** | DC01's system state [020], the issuing CA's database and key [029], and the management workstation with mirrors of the GitHub repos [028] go daily, encrypted with restic, to an append-only store on gw01. Each machine has its own login and password, and each job reports its result to the monitoring server [030]. |
+| **Monitoring** | Zabbix 8.0 LTS on mon01 with read-only credentials [025]: SNMPv3 from the firewall [026], central syslog from the firewall and both domain controllers [027], and Grafana dashboards for uptime, bandwidth and disk [031]. |
 | **Endpoint** | The first domain-joined Windows 11 client left the domain to become the management workstation [014], so a domain test client VM will confirm workstation autoenrollment. |
-| **Management workstation** | RWGCMD01, a standalone ThinkPad on the Management LAN: wired only, trusts the lab PKI by importing the CA chain, key-based SSH, no domain passwords cached. Its SSH key counts as Tier 0 until MGMT01 exists [014, 015, 023]. |
+| **Management workstation** | RWGCMD01, a standalone ThinkPad on the Management LAN: wired only, trusts the lab PKI by importing the CA chain, key-based SSH, no domain passwords cached. Its SSH key is no longer accepted on the Tier 0 servers [014, 023, 032]. |
 | **Ops portal** | [`portal/`](portal/README.md): FastAPI + HTMX page showing CRL and certificate expiry and Proxmox health, with read-only credentials only. Tested in CI and running on ops01. |
 
 ## Hardware
@@ -66,7 +67,9 @@ docs/
   architecture.md      how it fits together and why
   network-diagram.md   topology, address plan, traffic policy
   decisions.md         numbered decision log
-  runbooks/            step-by-step procedures (backups and restore tests)
+  runbooks/            step-by-step procedures (backups, monitoring, SNMP, Grafana)
+plans/                 build plans for larger pieces of work
+monitoring/            Zabbix template, Grafana dashboards, Caddy and syslog config
 scripts/               PowerShell used to build and run the lab
 cloud/gw01/            Vultr gateway config: WireGuard, nftables, append-only restic server
 portal/                lab ops portal (FastAPI + HTMX), tests and deploy files
@@ -89,8 +92,10 @@ CLAUDE.md              rules for AI agents working in this repo
 - [ ] Scheduled backups with a tested restore ([runbook](docs/runbooks/proxmox-backup.md), decision 017)
 - [x] Off-site DC02 on Vultr, replicating with DC01 [018]
 - [x] Nightly off-site AD backups to gw01 [020]
-- [ ] Restore test of the off-site backup and a DC01-down failover test [020]
-- [ ] Monitoring and alerting (SNMP, syslog, Grafana; DC health, VPN)
+- [x] Restore test of the off-site backup and a DC01-down failover test [018, 020]
+- [x] Off-site backup of the issuing CA, the workstation and the GitHub repos [028, 029]
+- [x] Monitoring server with SNMP, central syslog and Grafana dashboards [025, 026, 027, 031]
+- [ ] More alerts: DC health, WireGuard handshakes
 - [ ] Security monitoring: Wazuh with a tier-aware containment responder [019]
 - [ ] Tier logon restrictions and the Tier 0 management VM
 - [ ] DMZ web server with Keycloak SSO federated to AD over LDAPS
