@@ -69,6 +69,7 @@ flowchart TB
     dc01 -. "TCP 514 syslog" .-> mon01
     dc02 -. "TCP 514 syslog, via the tunnel" .-> mon01
     fw01 -. "UDP 514 syslog" .-> mon01
+    ca01 -. "TCP 514 backup status" .-> mon01
     web01 -. "TCP 636 LDAPS only (planned)" .-> dc01
     changedev -. "TCP 636 LDAPS only (planned)" .-> dc01
     dc01 <-. "AD replication only" .-> dc02
@@ -102,6 +103,7 @@ flowchart LR
     O -- "636 cert expiry check" --> DC
     M["mon01"] -- "ICMP, 389, 80 checks" --> DC
     DC -- "514 syslog" --> M
+    CA -- "514 backup status" --> M
     G -- "514 syslog (DC02)" --> M
     F["fw01"] -- "WireGuard outbound" --> G["gw01 / DC02"]
     DC <-. "AD replication over the tunnel" .-> G
