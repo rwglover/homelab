@@ -254,45 +254,81 @@ The simple check items need triggers to raise a problem: on CA01, `CA01 HTTP 80 
 
 ## Part 9: Move the ops portal onto mon01 (last, once mon01 is stable)
 
-The portal keeps its URL, certificate, basic auth and Proxmox token; only the box changes. ops01 stays powered off for a week as the fallback before it is destroyed.
+The portal keeps its URL, certificate, basic auth and Proxmox token; only the box changes. ops01 stays powered off for a week as the fallback before it is destroyed. Reviewed on 2026-12-29 against what mon01 runs by then (Zabbix, Grafana, rsyslog): port 8000 is still unused there, and nothing in this part restarts those services.
 
-**9.1 Copy the portal's files** (bash, pve01):
+**9.1 Check first** (bash, pve01; changes nothing):
 
 ```bash
-mkdir -p /root/ops01-move
+pct exec 110 -- ls -l /etc/portal/portal.env /etc/portal/lab-ca-chain.pem /etc/caddy/certs/ops01.crt /etc/caddy/certs/ops01.key /etc/caddy/basic_auth.caddy /etc/systemd/system/portal.service /opt/portal/requirements.txt
+pct exec 111 -- bash -c 'free -m; df -h /; grep -n "ops01.lab" /etc/caddy/Caddyfile; ss -tlnp | grep ":8000 " || echo "port 8000 free"; for t in 172.20.20.10/636 172.20.20.11/80 172.20.10.10/8006 172.20.10.1/443; do timeout 5 bash -c "</dev/tcp/$t" && echo "$t ok" || echo "$t BLOCKED"; done'
+```
+
+Good: seven files listed, at least 400 MB in the `available` column (the portal is capped at 256 MB), the commented `ops01.lab` line, `port 8000 free`, and four `ok` lines. DC01 on 636 is the one path mon01 has not used before.
+
+**9.2 Copy the portal's files** (bash, pve01):
+
+```bash
+mkdir -p -m 700 /root/ops01-move
 for f in /etc/portal/portal.env /etc/portal/lab-ca-chain.pem /etc/caddy/certs/ops01.crt /etc/caddy/certs/ops01.key /etc/caddy/basic_auth.caddy /etc/systemd/system/portal.service; do
   pct pull 110 "$f" "/root/ops01-move/$(basename "$f")"
 done
-pct exec 110 -- tar czf /root/portal-code.tgz -C /opt portal
+pct exec 110 -- tar czf /root/portal-code.tgz --exclude=.venv -C /opt portal
 pct pull 110 /root/portal-code.tgz /root/ops01-move/portal-code.tgz
-for f in /root/ops01-move/*; do pct push 111 "$f" "/root/$(basename "$f")"; done
-rm -rf /root/ops01-move
+pct exec 111 -- mkdir -p -m 700 /root/ops01-move
+for f in /root/ops01-move/*; do pct push 111 "$f" "$f" --perms 600; done
+pct exec 111 -- ls -l /root/ops01-move
+rm -r /root/ops01-move
 ```
 
-**9.2 Install it on mon01** (bash, mon01). Same layout as ops01 (`portal/README.md`):
+Good: seven files listed on mon01.
+
+**9.3 Install it on mon01** (bash, mon01: `pct enter 111`). Same layout as ops01 (`portal/README.md`), with every owner and mode set explicitly:
 
 ```bash
-apt install -y python3-venv
+cd /root/ops01-move
+apt update && apt install -y python3-venv
 useradd --system --home /opt/portal --shell /usr/sbin/nologin portal
-tar xzf /root/portal-code.tgz -C /opt && rm -rf /opt/portal/.venv
+tar xzf portal-code.tgz -C /opt --no-same-owner
 python3 -m venv /opt/portal/.venv && /opt/portal/.venv/bin/pip install -r /opt/portal/requirements.txt
-mkdir -p /etc/portal && mv /root/portal.env /root/lab-ca-chain.pem /etc/portal/
-chown root:portal /etc/portal/portal.env && chmod 640 /etc/portal/portal.env
-mv /root/ops01.crt /root/ops01.key /etc/caddy/certs/ && chown root:caddy /etc/caddy/certs/ops01.key && chmod 640 /etc/caddy/certs/ops01.key
-mv /root/basic_auth.caddy /etc/caddy/ && mv /root/portal.service /etc/systemd/system/
-rm /root/portal-code.tgz
+install -d -m 755 /etc/portal
+install -o root -g portal -m 640 portal.env /etc/portal/portal.env
+install -m 644 lab-ca-chain.pem /etc/portal/lab-ca-chain.pem
+install -m 644 ops01.crt /etc/caddy/certs/ops01.crt
+install -o root -g caddy -m 640 ops01.key /etc/caddy/certs/ops01.key
+install -o root -g caddy -m 640 basic_auth.caddy /etc/caddy/basic_auth.caddy
+install -m 644 portal.service /etc/systemd/system/portal.service
 systemctl daemon-reload && systemctl enable --now portal
-ss -tlnp | grep 8000
+sleep 5; ss -tlnp | grep ":8000 "
+runuser -u portal -- find /var/log/remote -type f -readable 2>/dev/null | head -1
 ```
 
-Good: `127.0.0.1:8000`. Then uncomment the `ops01.lab.rwglover.com` block at the end of `/etc/caddy/Caddyfile` and run `caddy validate --config /etc/caddy/Caddyfile && systemctl restart caddy`.
+Good: `127.0.0.1:8000`, never `*:8000`, and nothing after it. A file name on the last line would mean the portal's user can read the syslog copies [027]: stop and fix that first.
 
-**9.3 Switch the name** (fw01 web UI, Services > DNS Resolver > Host Overrides): edit `ops01` to IP `172.20.10.31`, Description `ops portal, now on mon01 (decision 025)`. Save, Apply Changes. Then on RWGCMD01 (PowerShell): `ipconfig /flushdns`.
+Then turn on the portal's block in Caddy (bash, mon01). Caddy restarts, so Zabbix and Grafana pages drop for a second:
 
-**9.4 Check and retire ops01** (bash, pve01): open https://ops01.lab.rwglover.com, sign in, all checks green. Then `pct shutdown 110` and `pct set 110 --onboot 0`. After a week with no problems: `pct destroy 110`. If you made fw01 rules or aliases for 172.20.10.30, point them at `MON01` or delete them.
+```bash
+cp /etc/caddy/Caddyfile /root/Caddyfile.before-portal
+sed -i '/^# ops01\.lab\.rwglover\.com:443 {$/,/^# }$/s/^# //' /etc/caddy/Caddyfile
+caddy validate --config /etc/caddy/Caddyfile && systemctl restart caddy
+systemctl is-active caddy portal zabbix-server grafana-server rsyslog
+```
+
+Good: `Valid configuration` and five times `active`. If Caddy fails, `cp /root/Caddyfile.before-portal /etc/caddy/Caddyfile && systemctl restart caddy` puts it back.
+
+**9.4 Test it before anything points at it** (PowerShell, RWGCMD01). `--ssl-no-revoke` is there because RWGCMD01 can't resolve the CRL address:
+
+```powershell
+curl.exe --ssl-no-revoke -s -o NUL -w "%{http_code}\n" --resolve ops01.lab.rwglover.com:443:172.20.10.31 https://ops01.lab.rwglover.com/
+```
+
+Good: `401` (certificate accepted, login required). Then remove the copies (bash, mon01): `rm -r /root/ops01-move`.
+
+**9.5 Switch the name** (fw01 web UI, Services > DNS Resolver > Host Overrides): edit `ops01` to IP `172.20.10.31`, Description `ops portal, now on mon01 (decision 025)`. Save, Apply Changes. Then on RWGCMD01 (PowerShell): `ipconfig /flushdns`. Open https://ops01.lab.rwglover.com, sign in, all checks green. To go back, set the IP to `172.20.10.30` again.
+
+**9.6 Retire ops01** (bash, pve01): `pct set 110 --onboot 0 && pct shutdown 110`, then reload the portal page once more: it must still load with ops01 off. Zabbix may raise a problem for the stopped container 110; that one is expected. After a week with no problems: `pct destroy 110`. If you made fw01 rules or aliases for 172.20.10.30, delete them.
 
 ## Afterwards
 
 - Add 111 to the nightly backup job when `backup1` exists [017].
-- After Part 9, update README, CLAUDE.md, architecture and the network diagram: ops01 is gone and the portal runs on mon01.
+- After Part 9, update README, CLAUDE.md, architecture, the network diagram, `portal/README.md`, `monitoring/mon01/Caddyfile` (uncomment the block) and the Grafana dashboards (drop the ops01 container tiles).
 - Fill in decision 025's **Verified** line and drop *(planned)* from its heading.
