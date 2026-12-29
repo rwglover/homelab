@@ -227,7 +227,7 @@ Data collection > Hosts > Create host, one per row:
 |---|---|---|---|
 | `mon01` | Agent 127.0.0.1 | Linux by Zabbix agent | Rename the built-in "Zabbix server" host instead of adding a new one |
 | `pve01` | none | Proxmox VE by HTTP | Macros: `{$PVE.URL.HOST}` = `pve01.lab.rwglover.com`, `{$PVE.TOKEN.ID}` = `zabbix@pve!monitor`, `{$PVE.TOKEN.SECRET}` = token (Secret text) |
-| `fw01` | SNMP 172.20.10.1 (SNMP runbook, decision 026, planned) | ICMP Ping | SNMP template added by the SNMP runbook |
+| `fw01` | SNMP 172.20.10.1 (SNMP runbook, decision 026) | ICMP Ping | SNMP template added by the SNMP runbook |
 | `sw01-gs308e` | Agent 172.20.10.x (switch address) | ICMP Ping | No SNMP on this model |
 | `DC01` | Agent 172.20.20.10 | ICMP Ping | Plus a simple check item `net.tcp.service[ldap,,389]` |
 | `CA01` | Agent 172.20.20.11 | ICMP Ping | Plus a simple check item `net.tcp.service[http,,80]` |

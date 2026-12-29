@@ -233,6 +233,8 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Why:** It stops the Domain Admin password being typed for every session until MGMT01 exists. Trade-off: until then, RWGCMD01 is acting as a Tier 0 device, which the tier model [007] doesn't allow. It's reachable from off-site over Remote Desktop through Tailscale [014], so whoever controls it and knows the key's passphrase can reach Domain Admin. Because the key sits in the shared administrators file, it's accepted for any administrator account on those servers, not only t0-rglover. Key logons also don't use NTLM, so Protected Users may not restrict them the way it blocked RDP in [011]. The Tier 0 logon restrictions have to be tested against SSH key logons, not just interactive sign-ins.
 
+**Superseded** by [032]: the key was removed on 2026-12-22.
+
 **Verified:** `ssh -o BatchMode=yes` to DC01 and CA01 returned each server's hostname without a password prompt.
 
 ## 016 – Lab ops portal on the Management LAN
@@ -371,7 +373,7 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 - It takes on AGENT01's role too: it runs automation, including an AI assistant, with key-based SSH and no domain passwords cached. No AGENT01 VM is built, and the `agent01` SSH alias is removed from `scripts/Initialize-RWGCMD01.ps1`.
 - The Dell XPS leaves the lab's host list. What happens to it is still open.
 
-**Why:** One management workstation is simpler to keep patched and audit, and it saves pve01 the memory of another VM. Trade-off: automation and day-to-day admin now share one machine, so a compromise of RWGCMD01 reaches both. Until MGMT01 exists, its SSH key also reaches DC01 and CA01 [015], so it is treated as Tier 0 until then.
+**Why:** One management workstation is simpler to keep patched and audit, and it saves pve01 the memory of another VM. Trade-off: automation and day-to-day admin now share one machine, so a compromise of RWGCMD01 reaches both. Until MGMT01 exists it is treated as Tier 0. Its SSH key reached DC01 and CA01 [015] until 2026-12-22 [032].
 
 **Verified:** 2026-12-21: hostname RWGCMD01, Lenovo ThinkPad, 16 GB, Windows 11 Pro, in WORKGROUP. Ethernet has 172.20.10.20 from the static mapping, Wi-Fi is disconnected, and Tailscale is up. Pending: confirm the SSH key and the dc01 and ca01 aliases [015] are on the ThinkPad, and that the old XPS no longer holds that key.
 
@@ -384,7 +386,7 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 **Decision:**
 - Zabbix 8.0 LTS (released 5 November 2026, full support to November 2029) with PostgreSQL, on mon01: an unprivileged Debian 13 LXC on pve01 (container 111, 2 vCPU, 3 GB RAM, 24 GB on local-lvm) on the Management LAN at 172.20.10.31.
 - Caddy terminates TLS for https://mon01.lab.rwglover.com with a CA01 Web Server certificate, like ops01 [016]. Zabbix's nginx (8080), server and agent 2 listen on 127.0.0.1 only. The path /grafana/ is kept for Grafana on 127.0.0.1:3000 in the same container (Phase 3 item 4).
-- Read-only credentials only: pve01 is polled through the Proxmox API with its own token, `zabbix@pve!monitor`, role PVEAuditor (not the portal's token). SNMP uses one read-only SNMPv3 user (decision 026, planned). Grafana reads Zabbix through an API token for a user whose role allows `*.get` methods only and has no web UI access. Zabbix 8.0 turns API access off by default, so only that role gets it.
+- Read-only credentials only: pve01 is polled through the Proxmox API with its own token, `zabbix@pve!monitor`, role PVEAuditor (not the portal's token). SNMP uses one read-only SNMPv3 user [026]. Grafana reads Zabbix through an API token for a user whose role allows `*.get` methods only and has no web UI access. Zabbix 8.0 turns API access off by default, so only that role gets it.
 - The lab root and issuing CA are added to mon01's trust store, because Zabbix 8.0 templates check HTTPS certificates.
 - First hosts: mon01 itself (Zabbix agent 2), pve01 (Proxmox VE by HTTP), fw01 (ICMP now, SNMP once decision 026 is in place), the GS308E switch (ICMP only; it has no SNMP), DC01 (ICMP and TCP 389) and CA01 (ICMP and TCP 80). The TCP checks catch a paused VM, which the Proxmox API still reports as running.
 - No Zabbix agent on DC01, CA01 or any other Tier 0 host in this decision. An agent there would make mon01 part of Tier 0, so that needs its own entry.
@@ -503,3 +505,17 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Verified:** 2026-12-28: Grafana 13.4.1 installed and listening on 127.0.0.1:3000. The Zabbix data source test returned Zabbix API 8.0.1. All three dashboards show live data. fw01's SNMP items had stopped at about 18:46 MT with "Bad parse of ASN.1 type", while a hand `snmpget` from mon01 worked. Re-entering the SNMPv3 passphrases on the Zabbix host and restarting zabbix-server fixed it. No alert fired for that gap, so the fw01 "no SNMP data" trigger needs checking. Pause test: with CA01 suspended (`qm suspend 102`), the CA01 tile went red and `CA01 HTTP 80 down` (High) showed in Active problems within about a minute, while Proxmox still reported Running.
 
+## 032 – Workstation SSH key removed from Tier 0 servers
+
+**Date:** 2026-12-22
+
+**Context:** Decision 015 let the management workstation's SSH key log on to DC01 and CA01 until MGMT01 existed. The workstation also runs automation [023], so waiting for MGMT01 left a tier violation open for too long. This entry was written on 2026-12-22 as 028 on a branch that never got a pull request, and was renumbered when it was added here.
+
+**Decision:**
+- The workstation key comes off DC01 and CA01 now, without waiting for MGMT01. `scripts/Set-Tier0SshKeys.ps1` lists, removes and adds administrator keys, with a dry run by default.
+- Until MGMT01 is ready, Tier 0 work happens at the server's own console where possible.
+- When MGMT01 is ready, a new key is generated there and added with the same script. The old key is not copied over.
+
+**Why:** Tier 0 changes are rare, so slower access for a while costs little. Automation on the workstation can no longer log on to a Tier 0 server unattended. Trade-off: SSH with a typed Tier 0 password still works from RWGCMD01, and copying the backup scripts to CA01 on 2026-12-28 [029] used it. RWGCMD01 therefore stays treated as Tier 0 [023] until MGMT01 takes over.
+
+**Verified:** 2026-12-22: `Set-Tier0SshKeys.ps1`, run on DC01 and CA01, lists 0 administrator keys on each. On pve01, root accepts only the host's own key. 2026-12-28: SSH from RWGCMD01 to CA01 asks for a password. Pending: the same key check on DC02.
