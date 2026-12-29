@@ -1,0 +1,69 @@
+# Zabbix template: alerts for the off-site backup jobs. Decision 030.
+# Import (Data collection > Templates > Import), then link it to the host mon01.
+# Zabbix agent 2 on mon01 reads the status lines that rsyslog writes.
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 023c3fd057224e189bc52c6eb4851681
+      name: Templates/RWG
+  templates:
+    - uuid: 47b521341e8842b2826b6a47d6f0fecb
+      template: 'RWG backup status'
+      name: 'RWG backup status'
+      groups:
+        - name: Templates/RWG
+      items:
+        - uuid: 0cb7658ee2bc42c48261e87ba2bafa24
+          name: 'DC01 backup status'
+          type: ZABBIX_ACTIVE
+          key: 'logrt["/var/log/remote/dc01/^[0-9-]+\.log$","^\S+ \S+ RWG-Backup id=100[0-2] job="]'
+          history: 90d
+          value_type: LOG
+          trends: '0'
+          triggers:
+            - uuid: fc079d855ea948a69a9c59713e43d8a4
+              expression: 'find(/RWG backup status/logrt["/var/log/remote/dc01/^[0-9-]+\.log$","^\S+ \S+ RWG-Backup id=100[0-2] job="],,"regexp","id=100[12] ")=1'
+              name: 'DC01 backup failed or had warnings'
+              priority: HIGH
+              description: 'The last run ended with event 1001 (warnings) or 1002 (failed). Read the newest log in C:\Tools\restic\logs on DC01. Clears after the next good run.'
+            - uuid: 8427b187e5454eceb4746dbd181d7327
+              expression: 'nodata(/RWG backup status/logrt["/var/log/remote/dc01/^[0-9-]+\.log$","^\S+ \S+ RWG-Backup id=100[0-2] job="],26h)=1'
+              name: 'DC01 backup has not reported for 26h'
+              priority: HIGH
+              description: 'No status line arrived at all: the job did not run, the host was off, or it could not reach mon01.'
+        - uuid: 8a8a2d4c4485412ab857e61c97900602
+          name: 'CA01 backup status'
+          type: ZABBIX_ACTIVE
+          key: 'logrt["/var/log/remote/ca01/^[0-9-]+\.log$","^\S+ \S+ RWG-Backup id=100[0-2] job="]'
+          history: 90d
+          value_type: LOG
+          trends: '0'
+          triggers:
+            - uuid: 9cf135ff85b44575b4e048c5b8138c55
+              expression: 'find(/RWG backup status/logrt["/var/log/remote/ca01/^[0-9-]+\.log$","^\S+ \S+ RWG-Backup id=100[0-2] job="],,"regexp","id=100[12] ")=1'
+              name: 'CA01 backup failed or had warnings'
+              priority: HIGH
+              description: 'The last run ended with event 1001 (warnings) or 1002 (failed). Read the newest log in C:\Tools\restic\logs on CA01. Clears after the next good run.'
+            - uuid: c6b1ee43fc054c6585140383ee735a52
+              expression: 'nodata(/RWG backup status/logrt["/var/log/remote/ca01/^[0-9-]+\.log$","^\S+ \S+ RWG-Backup id=100[0-2] job="],26h)=1'
+              name: 'CA01 backup has not reported for 26h'
+              priority: HIGH
+              description: 'No status line arrived at all: the job did not run, the host was off, or it could not reach mon01.'
+        - uuid: 0f8beea029e940c7bd1070b6765ee92d
+          name: 'RWGCMD01 backup status'
+          type: ZABBIX_ACTIVE
+          key: 'logrt["/var/log/remote/rwgcmd01/^[0-9-]+\.log$","^\S+ \S+ RWG-Backup id=100[0-2] job="]'
+          history: 90d
+          value_type: LOG
+          trends: '0'
+          triggers:
+            - uuid: 897263c3bea941b7aeeaf20c2fda9ca9
+              expression: 'find(/RWG backup status/logrt["/var/log/remote/rwgcmd01/^[0-9-]+\.log$","^\S+ \S+ RWG-Backup id=100[0-2] job="],,"regexp","id=100[12] ")=1'
+              name: 'RWGCMD01 backup failed or had warnings'
+              priority: HIGH
+              description: 'The last run ended with event 1001 (warnings) or 1002 (failed). Read the newest log in C:\Tools\restic\logs on RWGCMD01. Clears after the next good run.'
+            - uuid: 1c461a7a32564f39a218df038ac3d423
+              expression: 'nodata(/RWG backup status/logrt["/var/log/remote/rwgcmd01/^[0-9-]+\.log$","^\S+ \S+ RWG-Backup id=100[0-2] job="],72h)=1'
+              name: 'RWGCMD01 backup has not reported for 72h'
+              priority: WARNING
+              description: 'No status line arrived at all: the job did not run, the host was off, or it could not reach mon01.'

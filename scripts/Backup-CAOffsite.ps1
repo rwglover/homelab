@@ -16,6 +16,7 @@
   that Install-CABackup.ps1 registers. Each run writes a log to <ToolsDir>\logs
   and an Application event, source RWG-Backup: 1000 = success, 1001 = finished
   with warnings, 1002 = failed.
+  The same number goes to mon01 as one syslog line, which Zabbix alerts on.
 
   certsvc keeps running. A full database backup truncates the CA's transaction
   logs, which is normal.
@@ -28,7 +29,8 @@ param(
     [string]$RestHost = '172.20.98.2',
     [int]   $RestPort = 8000,
     [string]$RestUser = 'ca01',
-    [string]$CheckDay = 'Sunday'
+    [string]$CheckDay = 'Sunday',
+    [string]$SyslogHost = '172.20.10.31'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,11 +43,27 @@ Start-Transcript -Path $log | Out-Null
 $warnings = New-Object System.Collections.Generic.List[string]
 $staging  = Join-Path $ToolsDir 'staging'
 
+# Sends one status line to rsyslog on mon01, where Zabbix alerts on it (decision
+# 030). A mon01 outage must never fail a backup, so errors are only logged.
+function Send-Status([int]$Id, [string]$Job) {
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $wait = $client.BeginConnect($SyslogHost, 514, $null, $null)
+        if (-not $wait.AsyncWaitHandle.WaitOne(5000) -or -not $client.Connected) { throw 'no connection' }
+        $sev  = switch ($Id) { 1000 { 6 } 1001 { 4 } default { 3 } }
+        $line = "<$(16 * 8 + $sev)>1 $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')) $env:COMPUTERNAME RWG-Backup - - - id=$Id job=$Job"
+        $data = [Text.Encoding]::ASCII.GetBytes("$($line.Length) $line")
+        $client.GetStream().Write($data, 0, $data.Length)
+    } catch { Write-Host "Status not sent to mon01 (${SyslogHost}:514): $($_.Exception.Message)" }
+    finally { $client.Close() }
+}
+
 function Write-Result([int]$Id, [string]$Type, [string]$Msg) {
     Write-Host "[$Type] $Msg"
     if ([System.Diagnostics.EventLog]::SourceExists($EventSource)) {
         Write-EventLog -LogName Application -Source $EventSource -EventId $Id -EntryType $Type -Message $Msg
     }
+    Send-Status $Id 'ca'
 }
 
 $exitCode = 0

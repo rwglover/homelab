@@ -467,4 +467,20 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Why:** The key and database are small and are the part that can't be recreated. With them, the same CA can be rebuilt on a new server and every certificate it issued stays valid. Trade-off: the issuing CA's key now also exists off-site, encrypted twice with a password that gw01 never sees. gw01 is Tier 0 already, and if the key were ever exposed, the offline root can revoke this CA and sign a new one.
 
-**Verified:** In a Linux sandbox with the CA cmdlets replaced by stand-ins: upload, 5% check, staging cleanup after success and after failure, and a failure when the database is missing from the export. Pending: the first run on CA01 and a restore test of the files.
+**Verified:** In a Linux sandbox with the CA cmdlets replaced by stand-ins: upload, 5% check, staging cleanup after success and after failure, and a failure when the database is missing from the export. On CA01 (2026-12-28): first run OK (event 1000), staging folder gone, Certificate Services running. The `.p12` restored from gw01 opened with its private key, and its thumbprint matched the live CA certificate. Not tested: rebuilding a CA from it.
+
+## 030 – Backup jobs report to mon01, and Zabbix alerts on failure or silence
+
+**Date:** 2026-12-28
+
+**Context:** Three backup jobs run unattended [020, 028, 029]. Each writes a Windows event, but nobody reads those. Two things need an alert: a job that fails, and a job that never runs.
+
+**Decision:** Each script ends by sending one syslog line (`id=1000`, `1001` or `1002`, and the job name) to rsyslog on mon01, TCP 514 [027].
+- rsyslog also accepts CA01 and RWGCMD01, each with its own folder under `/var/log/remote`.
+- `monitoring/mon01/zabbix-backup-status.yaml` is a Zabbix template linked to the mon01 host. Per machine it has one log item and two triggers: the last run failed or had warnings, and nothing reported for 26 hours (72 hours for RWGCMD01, a laptop that may be off).
+- New fw01 rule on SERVERS: CA01 → `MON01` on TCP 514 only. DC01 has its rule already, and RWGCMD01 is on the same network as mon01.
+- If mon01 is down, the script logs that and the backup result doesn't change.
+
+**Why:** Push-only, as in [027]: mon01 gets no login on, or path into, a Tier 0 host or gw01. The line holds only a number and a job name, so no paths, errors or secrets leave the machine. Silence raises an alert too, so a broken sender can't hide. Trade-offs: the line is clear text on lab VLANs, and whoever controls a sender or mon01 could fake a good result, so restore tests still matter. fw01's Auto Config Backup isn't covered.
+
+**Verified:** In a Linux sandbox: the send function from all three scripts reached rsyslog with this config, each line landed in the right folder, and the item pattern matched all of them. With nothing listening on port 514 the function returned without an error. Pending: the template import, and a success, a failure and a silence alert on the real machines.
