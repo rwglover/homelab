@@ -2,7 +2,7 @@
 
 One read-only page that answers "is anything in the lab about to break?":
 
-- **CRLs**: root, issuing base and issuing delta CRL, each with its own warning window. The root CRL (expires 29 May 2027) warns at 60 days and goes red at 30.
+- **CRLs**: root, issuing base and issuing delta CRL, each with its own warning window. The root CRL (expires 1 June 2027, republish by 29 May) warns at 60 days and goes red at 30.
 - **TLS certificates**: expiry of the fw01 and pve01 web UIs and DC01's LDAPS certificate.
 - **Proxmox**: CPU, memory, storage (local and local-lvm), guests, and the result of the last backup job.
 
@@ -51,7 +51,7 @@ First deployed on ops01 (its own LXC) on 2026-12-16, moved to mon01 on 2026-12-2
    The last-but-one command prints the secret once. It goes in `/etc/portal/portal.env` on mon01, nowhere else.
 2. **mon01**: built with the [mon01 runbook](../docs/runbooks/mon01-zabbix.md). The portal shares it with Zabbix, Grafana and rsyslog.
 3. **Certificate**: CSR for `ops01.lab.rwglover.com`, signed on CA01 with the Web Server template, the same way as mon01's own (runbook Part 6). The current certificate dates from the ops01 build, so it also lists that box's old IP.
-4. **Install**: `apt install python3-venv`, copy this folder to `/opt/portal`, make the venv, add a `portal` system user, install `deploy/portal.service`, create `/etc/caddy/basic_auth.caddy` from the example, and add the `ops01.lab.rwglover.com` block from [`monitoring/mon01/Caddyfile`](../monitoring/mon01/Caddyfile).
+4. **Install**: `apt install python3-venv`, copy this folder to `/opt/portal`, make the venv, add a `portal` system user, create `/etc/portal/portal.env` from `deploy/portal.env.example` (root:portal, 0640), put the CA chain in `/etc/portal/lab-ca-chain.pem`, install `deploy/portal.service`, create `/etc/caddy/basic_auth.caddy` from the example, and add the `ops01.lab.rwglover.com` block from [`monitoring/mon01/Caddyfile`](../monitoring/mon01/Caddyfile).
 5. **DNS**: pfSense host override `ops01.lab.rwglover.com` → 172.20.10.31.
 
 ### Firewall flows the portal needs

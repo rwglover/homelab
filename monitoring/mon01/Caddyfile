@@ -48,6 +48,7 @@ ops01.lab.rwglover.com:443 {
 		-Server
 	}
 	reverse_proxy 127.0.0.1:8000 {
+		# Display only: the app shows who is signed in but never trusts this for access.
 		header_up X-Portal-User {http.auth.user.id}
 	}
 }

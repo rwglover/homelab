@@ -173,7 +173,7 @@ sed -i 's|^\( *\)tls internal|\1tls /etc/caddy/certs/mon01.crt /etc/caddy/certs/
 caddy validate --config /etc/caddy/Caddyfile && systemctl restart caddy
 ```
 
-Also trust the lab CAs on mon01, because Zabbix 8.0 templates check HTTPS certificates (pve01's is from CA01). ops01 already has the chain, so copy it across (bash, pve01):
+Also trust the lab CAs on mon01, because Zabbix 8.0 templates check HTTPS certificates (pve01's is from CA01). In the 2026-12-21 build the chain came from ops01 (below, bash, pve01). Once ops01 is destroyed, export `RWG Root CA` and `RWG Issuing CA 01` from RWGCMD01's certificate store as Base-64 `.cer` files instead, and put both into one `/root/lab-ca-chain.pem` on mon01:
 
 ```bash
 pct pull 110 /etc/portal/lab-ca-chain.pem /root/lab-ca-chain.pem
@@ -332,4 +332,3 @@ Good: `401` (certificate accepted, login required). `000` with `SEC_E_INTERNAL_E
 
 - Add 111 to the nightly backup job when `backup1` exists [017].
 - Part 9 was done on 2026-12-29, and the docs and dashboards were updated with it. Left: `pct destroy 110` about 2027-01-05, then drop ops01 from `CLAUDE.md`.
-- Fill in decision 025's **Verified** line and drop *(planned)* from its heading.
