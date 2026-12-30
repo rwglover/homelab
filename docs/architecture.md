@@ -24,7 +24,7 @@ This document explains how the lab is put together and why. Each major choice ha
 | Directory | Active Directory, Windows Server 2025 |
 | PKI | AD CS: offline root + enterprise issuing CA |
 | Remote access | WireGuard on pfSense; Tailscale on the management workstation only |
-| Ops portal | FastAPI + HTMX behind Caddy on ops01, read-only [016] |
+| Ops portal | FastAPI + HTMX behind Caddy on mon01, read-only [016, 025] |
 | Monitoring | Zabbix 8.0 LTS, Grafana and rsyslog on mon01, read-only [025, 027, 031] |
 | Web (planned) | Debian, nginx, Keycloak federated to AD over LDAPS [009] |
 | Cloud site | Vultr: Debian gateway gw01 and DC02, reached by outbound WireGuard [018] |
@@ -82,7 +82,7 @@ flowchart TB
 
 - **Two tiers** [010, 011]. The root CA lives on a VM that stays powered off. It is started only to sign the issuing CA's certificate or republish its CRL. The issuing CA is an enterprise CA joined to the domain.
 - **Revocation** is published over HTTP (CRL and AIA) on an internal name, so any client can check it. IIS on CA01 serves it from a `/CertEnroll` virtual directory that maps to `C:\PKI`, not the default `CertSrv\CertEnroll` folder, so files meant for download go in `C:\PKI`.
-- **Web UIs:** the pfSense and Proxmox web interfaces use Web Server certificates issued by CA01 (fw01.lab.rwglover.com and pve01.lab.rwglover.com, with their IPs as SANs), replacing their self-signed defaults, so browsers that trust the lab root show them as secure. The CSRs were made on each appliance, so the private keys never left them. ops01's portal certificate was issued the same way [016].
+- **Web UIs:** the pfSense and Proxmox web interfaces use Web Server certificates issued by CA01 (fw01.lab.rwglover.com and pve01.lab.rwglover.com, with their IPs as SANs), replacing their self-signed defaults, so browsers that trust the lab root show them as secure. The CSRs were made on each appliance, so the private keys never left them. The ops portal's certificate (ops01.lab.rwglover.com) was issued the same way [016]; its key was copied to mon01 when the portal moved there [025].
 - **Autoenrollment** [013] is driven by a domain-level GPO, and DC01 and CA01 enrolled their certificates without any manual step. The Windows 11 client left the domain (it is now RWGCMD01 [014]) before its Workstation certificate was rechecked, so a domain client VM will confirm that part.
 - **LDAPS** on DC01 uses a CA-issued certificate. Verified with a TLS 1.3 handshake from CA01.
 - **Known maintenance date:** republish the root CRL before **29 May 2027** (the live CRL's hard expiry, its nextUpdate, is 1 June 2027). The root has to be brought online and the CRL republished before then, or certificate validation fails lab-wide. The ops portal warns at 60 days and goes red at 30, and it watches the issuing CA's base (weekly) and delta (daily) CRLs and the web UI and LDAPS certificates too.
@@ -107,7 +107,7 @@ RWGCMD01 is a ThinkPad that manages the lab and runs automation against it, incl
 
 `portal/` is one read-only page that answers "is anything in the lab about to break?" [016]. It shows the root, base and delta CRLs, the expiry of the fw01, pve01 and LDAPS certificates, and Proxmox CPU, memory, storage, guests and the last backup result.
 
-- It runs on ops01, a small Debian LXC on the Management LAN (172.20.10.30). A first plan put it in the DMZ, which would have meant firewall paths from the DMZ into the hypervisor and the CA. On the Management LAN it needs none.
+- It runs on mon01 on the Management LAN (172.20.10.31), next to Zabbix and Grafana, and keeps its own name, https://ops01.lab.rwglover.com, from the small LXC it ran on until 2026-12-29 [025]. A first plan put it in the DMZ, which would have meant firewall paths from the DMZ into the hypervisor and the CA. On the Management LAN it needs none.
 - Every credential is read-only: a Proxmox API token with the PVEAuditor role, plain HTTP for CRLs, and TLS handshakes for certificate expiry.
 - Caddy terminates TLS with a CA01 certificate and asks for basic auth; the app listens on 127.0.0.1 only. When Keycloak exists, oauth2-proxy replaces basic auth.
 - Tests build their own throwaway CAs, CRLs and TLS listener, so CI runs them with no lab access.
@@ -139,7 +139,7 @@ Wazuh all-in-one on one VM, fed by Sysmon and an audit policy GPO on the Windows
 | Area | Current | Planned |
 |---|---|---|
 | Backups | One-off vzdump of DC01 and CA01 to the VM disk (not restore-tested); runbook ready [017]. Nightly off-site system state of DC01 to gw01, running since 2026-12-20, with a file-level restore test passed [020]. Daily off-site backups of CA01's database and key [029] and of RWGCMD01 with the GitHub repos [028] | Nightly backups of DC01, CA01 and MGMT01 to a dedicated 1 TB drive, protected copies of ROOTCA01, monthly offline drive and a quarterly DC01 restore test ([runbook](runbooks/proxmox-backup.md)) |
-| Monitoring | Ops portal live on ops01 (`portal/`: CRL, certificate and Proxmox status) [016]. Zabbix 8.0 LTS on mon01 polling pve01 (read-only token), fw01 (SNMPv3, per-interface traffic [026]), the switch (ping), DC01 and CA01, with alerts when DC01's LDAP or CA01's HTTP stops answering ([runbook](runbooks/mon01-zabbix.md)) [025]. Syslog from fw01, DC01 and DC02 to rsyslog on mon01, with alerts on lockouts, a cleared audit log and failed fw01 web logins [027]. Grafana dashboards for uptime, bandwidth and disk at https://mon01.lab.rwglover.com/grafana/ ([runbook](runbooks/grafana.md)) [031] | Alerts on DC health, firewall, disk, WireGuard handshakes |
+| Monitoring | Ops portal live on mon01 (`portal/`: CRL, certificate and Proxmox status) [016]. Zabbix 8.0 LTS on mon01 polling pve01 (read-only token), fw01 (SNMPv3, per-interface traffic [026]), the switch (ping), DC01 and CA01, with alerts when DC01's LDAP or CA01's HTTP stops answering ([runbook](runbooks/mon01-zabbix.md)) [025]. Syslog from fw01, DC01 and DC02 to rsyslog on mon01, with alerts on lockouts, a cleared audit log and failed fw01 web logins [027]. Grafana dashboards for uptime, bandwidth and disk at https://mon01.lab.rwglover.com/grafana/ ([runbook](runbooks/grafana.md)) [031] | Alerts on DC health, firewall, disk, WireGuard handshakes |
 | Security | Defender on Windows hosts | Wazuh with Sysmon, tier-aware containment [019] |
 | Config as code | PowerShell scripts in Git | VM templates (cloud-init, sysprep), Terraform with the Proxmox provider, Ansible, Pester and PSScriptAnalyzer in GitHub Actions |
 | Drift | None | Weekly `Get-ADDrift.ps1`: privileged group baseline, dcdiag summary, stale computers |

@@ -21,8 +21,7 @@ flowchart TB
     subgraph mgmt["LAN / Management: 172.20.10.0/24"]
         pve01["pve01<br/>Proxmox VE 9<br/>172.20.10.10"]
         win11["RWGCMD01<br/>management workstation, ThinkPad<br/>Windows 11, not domain-joined<br/>172.20.10.20"]
-        ops01["ops01<br/>ops portal, Debian LXC<br/>172.20.10.30"]
-        mon01["mon01<br/>Zabbix 8.0 + Grafana, Debian LXC<br/>172.20.10.31"]
+        mon01["mon01<br/>Zabbix 8.0, Grafana, ops portal<br/>Debian LXC<br/>172.20.10.31"]
     end
 
     subgraph v20["VLAN 20 SERVERS: 172.20.20.0/24"]
@@ -63,9 +62,8 @@ flowchart TB
     fw01 -. "WireGuard site-to-site, outbound from fw01<br/>tun_wg1 172.20.98.0/24" .-> gw01
 
     win11 -. "TCP 80 CRL/AIA" .-> ca01
-    ops01 -. "TCP 80 CRLs" .-> ca01
-    ops01 -. "TCP 636 cert expiry check" .-> dc01
-    mon01 -. "ICMP, TCP 389 / 80 checks" .-> dc01
+    mon01 -. "TCP 80 check and CRLs" .-> ca01
+    mon01 -. "ICMP, TCP 389 check, TCP 636 cert expiry" .-> dc01
     dc01 -. "TCP 514 syslog" .-> mon01
     dc02 -. "TCP 514 syslog, via the tunnel" .-> mon01
     fw01 -. "UDP 514 syslog" .-> mon01
@@ -75,14 +73,14 @@ flowchart TB
     dc01 <-. "AD replication only" .-> dc02
 ```
 
-DC01, CA01, ROOTCA01, MGMT01, Wazuh, WEB-01 and change-dev01 are VMs on pve01, and ops01 and mon01 are LXC containers there. RWGCMD01 is a physical ThinkPad; it took over the planned AGENT01 jump host's role [023]. gw01 and DC02 run on Vultr; public addresses are left out of this repo. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
+DC01, CA01, ROOTCA01, MGMT01, Wazuh, WEB-01 and change-dev01 are VMs on pve01, and mon01 is an LXC container there. RWGCMD01 is a physical ThinkPad; it took over the planned AGENT01 jump host's role [023]. gw01 and DC02 run on Vultr; public addresses are left out of this repo. The diagram groups everything by VLAN rather than by host, because the firewall enforces policy per VLAN.
 
 ## Address plan
 
 | Network | Subnet | Gateway | Purpose |
 |---|---|---|---|
 | Lab supernet | 172.20.0.0/16 | | Everything in the lab |
-| LAN / Management | 172.20.10.0/24 | 172.20.10.1 | Hypervisor (.10), firewall GUI (.1), management workstation (.20), ops portal (.30), monitoring server (.31). DHCP pool .100 to .200, static mappings outside it |
+| LAN / Management | 172.20.10.0/24 | 172.20.10.1 | Hypervisor (.10), firewall GUI (.1), management workstation (.20), monitoring server and ops portal (.31). Keep .30 free until the powered-off ops01 is destroyed, about 2027-01-05. DHCP pool .100 to .200, static mappings outside it |
 | VLAN 20 SERVERS | 172.20.20.0/24 | fw01 | Domain controller, CAs, management VM, Wazuh (planned) |
 | VLAN 30 CLIENTS | 172.20.30.0/24 | 172.20.30.1 | Domain workstations |
 | VLAN 40 DMZ | 172.20.40.0/24 | 172.20.40.1 | Internet-facing services |
@@ -99,9 +97,8 @@ flowchart LR
     C -- "AD / DNS" --> DC["DC01"]
     D["DMZ"] -- "636 LDAPS only (planned)" --> DC
     W["WireGuard peers"] -- "any to 172.20.0.0/16" --> L["Lab"]
-    O["ops01"] -- "80 CRLs" --> CA
-    O -- "636 cert expiry check" --> DC
-    M["mon01"] -- "ICMP, 389, 80 checks" --> DC
+    M["mon01"] -- "80 check and CRLs" --> CA
+    M -- "ICMP, 389 check, 636 cert expiry" --> DC
     DC -- "514 syslog" --> M
     CA -- "514 backup status" --> M
     G -- "514 syslog (DC02)" --> M

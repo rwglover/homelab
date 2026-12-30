@@ -80,7 +80,7 @@ CHECKS = [("A", "DC01", "/^LDAP Port 389$/", "DC01 LDAP 389"),
           ("E", "DC01", "/^ICMP ping$/", "DC01 ping"),
           ("F", "mon01", "/^Zabbix agent ping$/", "mon01 agent")]
 VMS = [("A", "QEMU", "DC01"), ("B", "QEMU", "CA01"), ("C", "QEMU", "MGMT01"), ("D", "QEMU", "ROOTCA01"),
-       ("E", "QEMU", "change-dev01"), ("F", "LXC", "ops01"), ("G", "LXC", "mon01")]
+       ("E", "QEMU", "change-dev01"), ("F", "LXC", "mon01")]
 
 # ---------------- 1. Uptime ----------------
 _id[0] = 0
@@ -205,8 +205,7 @@ p["fieldConfig"]["defaults"]["custom"]["thresholdsStyle"] = {"mode": "line+area"
 P.append(p)
 P.append(row("Guests", 16))
 GUEST = [("A", "pve01", "/^Node \\[pve01\\]: LXC \\[mon01\\]: Disk utilization$/", "mon01 (CT 111)"),
-         ("B", "pve01", "/^Node \\[pve01\\]: LXC \\[ops01\\]: Disk utilization$/", "ops01 (CT 110)"),
-         ("C", "mon01", "/^FS \\[\\/\\]: Space: Used, in %$/", "mon01 / (agent)")]
+         ("B", "mon01", "/^FS \\[\\/\\]: Space: Used, in %$/", "mon01 / (agent)")]
 P.append(panel("bargauge", "Container disks used %", 0, 17, 12, 7, [tgt(r, h, i) for r, h, i, _ in GUEST],
                {"unit": "percent", "min": 0, "max": 100, "decimals": 1, "thresholds": PCT_TH},
                [rename(r, n) for r, h, i, n in GUEST],
