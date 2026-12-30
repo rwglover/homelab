@@ -313,7 +313,7 @@ caddy validate --config /etc/caddy/Caddyfile && systemctl restart caddy
 systemctl is-active caddy portal zabbix-server grafana-server rsyslog
 ```
 
-Good: `Valid configuration` and five times `active`. If Caddy fails, `cp /root/Caddyfile.before-portal /etc/caddy/Caddyfile && systemctl restart caddy` puts it back.
+Good: `Valid configuration` and five times `active`, and `grep -c '^ops01.lab' /etc/caddy/Caddyfile` prints `1`. If it prints `0`, the commented block was never in mon01's file (that happened on 2026-12-29) and the `sed` changed nothing: append the block from [`monitoring/mon01/Caddyfile`](../../monitoring/mon01/Caddyfile) without the `# ` prefixes, then validate and restart again. If Caddy fails, `cp /root/Caddyfile.before-portal /etc/caddy/Caddyfile && systemctl restart caddy` puts it back.
 
 **9.4 Test it before anything points at it** (PowerShell, RWGCMD01). `--ssl-no-revoke` is there because RWGCMD01 can't resolve the CRL address:
 
