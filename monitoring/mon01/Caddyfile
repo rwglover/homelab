@@ -1,6 +1,6 @@
 # /etc/caddy/Caddyfile on mon01 (Debian 13, caddy from the Debian repo). Decision 025.
 # Zabbix's nginx listens on 127.0.0.1:8080 and Grafana (Phase 3 item 4) on
-# 127.0.0.1:3000. zabbix_server (10051) and agent 2 (10050) use ListenIP=127.0.0.1,
+# 127.0.0.1:3000, the ops portal on 127.0.0.1:8000. zabbix_server (10051) and agent 2 (10050) use ListenIP=127.0.0.1,
 # so Caddy on 443 is the only TCP web listener on the network. rsyslog also
 # listens on UDP and TCP 514 for fw01, DC01, DC02, CA01 and RWGCMD01 only (decisions 027 and 030,
 # monitoring/syslog/mon01/10-remote.conf).
@@ -33,20 +33,21 @@ mon01.lab.rwglover.com:443, 172.20.10.31:443 {
 	}
 }
 
-# Part 9 of the runbook (after mon01 is stable): the ops portal moves here from
-# ops01 and keeps its own name, certificate and basic auth. Uncomment then.
-# ops01.lab.rwglover.com:443 {
-# 	tls /etc/caddy/certs/ops01.crt /etc/caddy/certs/ops01.key
-# 	import /etc/caddy/basic_auth.caddy
-# 	header {
-# 		Strict-Transport-Security "max-age=31536000"
-# 		X-Content-Type-Options "nosniff"
-# 		X-Frame-Options "DENY"
-# 		Referrer-Policy "no-referrer"
-# 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-# 		-Server
-# 	}
-# 	reverse_proxy 127.0.0.1:8000 {
-# 		header_up X-Portal-User {http.auth.user.id}
-# 	}
-# }
+# The ops portal (portal/), moved here from ops01 on 2026-12-29 (runbook Part 9).
+# It keeps its own name, certificate and basic auth. Leave this block out until
+# Part 9: its certificate and basic_auth.caddy must exist first.
+ops01.lab.rwglover.com:443 {
+	tls /etc/caddy/certs/ops01.crt /etc/caddy/certs/ops01.key
+	import /etc/caddy/basic_auth.caddy
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Portal-User {http.auth.user.id}
+	}
+}

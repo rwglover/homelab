@@ -777,50 +777,6 @@
             "filter": "/.*/"
           },
           "host": {
-            "filter": "pve01"
-          },
-          "application": {
-            "filter": ""
-          },
-          "itemTag": {
-            "filter": ""
-          },
-          "item": {
-            "filter": "/^Node \\[pve01\\]: LXC \\[ops01\\]: Disk utilization$/"
-          },
-          "functions": [],
-          "proxy": {
-            "filter": ""
-          },
-          "trigger": {
-            "filter": ""
-          },
-          "tags": {
-            "filter": ""
-          },
-          "macro": {
-            "filter": ""
-          },
-          "options": {
-            "showDisabledItems": false,
-            "skipEmptyValues": false,
-            "disableDataAlignment": false,
-            "useZabbixValueMapping": false
-          }
-        },
-        {
-          "refId": "C",
-          "datasource": {
-            "type": "alexanderzobnin-zabbix-datasource",
-            "uid": "${DS_ZABBIX}"
-          },
-          "queryType": "0",
-          "schema": 13,
-          "resultFormat": "time_series",
-          "group": {
-            "filter": "/.*/"
-          },
-          "host": {
             "filter": "mon01"
           },
           "application": {
@@ -894,18 +850,6 @@
             "matcher": {
               "id": "byFrameRefID",
               "options": "B"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "ops01 (CT 110)"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "C"
             },
             "properties": [
               {

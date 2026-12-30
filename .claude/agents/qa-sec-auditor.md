@@ -21,7 +21,7 @@ Then check the diff (`git diff origin/main...HEAD`) for:
 2. **Write access.** Any Proxmox call other than GET, any role other than PVEAuditor, any SSH, WinRM or SMB to DC01, CA01, ROOTCA01 or MGMT01. The portal must stay read-only.
 3. **Exposure.** The app must listen on 127.0.0.1 only. Caddy must require login on every route. No published port 8000. No new firewall path from the DMZ (172.20.40.0/24) into Management or SERVERS.
 4. **Header trust.** Nothing may grant access based on a request header. `X-Portal-User` is for display only.
-5. **Outside code.** No CDN or third-party scripts in templates. The Content-Security-Policy in `deploy/Caddyfile` must still allow the page to work (no inline scripts or `style=` attributes).
+5. **Outside code.** No CDN or third-party scripts in templates. The Content-Security-Policy in `monitoring/mon01/Caddyfile` (the `ops01.lab.rwglover.com` block) must still allow the page to work (no inline scripts or `style=` attributes).
 6. **Error text.** Errors shown on the page must not include tokens or full request headers.
 7. **Facts.** Addresses, hostnames and CA names must match `CLAUDE.md` and `docs/network-diagram.md`. Flag anything that assumes Keycloak exists.
 8. **Personal details.** No home address, upstream router details or personal email addresses.

@@ -122,7 +122,7 @@ Also set the agent's name to the host name Part 8 uses: `sed -i 's/^Hostname=Zab
 apt install -y caddy
 ```
 
-Copy [`monitoring/mon01/Caddyfile`](../../monitoring/mon01/Caddyfile) to `/etc/caddy/Caddyfile`, then for now change the `tls /etc/caddy/certs/...` line to `tls internal`:
+Copy [`monitoring/mon01/Caddyfile`](../../monitoring/mon01/Caddyfile) to `/etc/caddy/Caddyfile`, leaving out the `ops01.lab.rwglover.com` block at the end (Part 9 adds it, and Caddy won't start without its files), then for now change the `tls /etc/caddy/certs/...` line to `tls internal`:
 
 ```bash
 sed -i 's|^\ttls /etc/caddy/certs/mon01.crt /etc/caddy/certs/mon01.key|\ttls internal|' /etc/caddy/Caddyfile
@@ -260,10 +260,10 @@ The portal keeps its URL, certificate, basic auth and Proxmox token; only the bo
 
 ```bash
 pct exec 110 -- ls -l /etc/portal/portal.env /etc/portal/lab-ca-chain.pem /etc/caddy/certs/ops01.crt /etc/caddy/certs/ops01.key /etc/caddy/basic_auth.caddy /etc/systemd/system/portal.service /opt/portal/requirements.txt
-pct exec 111 -- bash -c 'free -m; df -h /; grep -n "ops01.lab" /etc/caddy/Caddyfile; ss -tlnp | grep ":8000 " || echo "port 8000 free"; for t in 172.20.20.10/636 172.20.20.11/80 172.20.10.10/8006 172.20.10.1/443; do timeout 5 bash -c "</dev/tcp/$t" && echo "$t ok" || echo "$t BLOCKED"; done'
+pct exec 111 -- bash -c 'free -m; df -h /; ss -tlnp | grep ":8000 " || echo "port 8000 free"; for t in 172.20.20.10/636 172.20.20.11/80 172.20.10.10/8006 172.20.10.1/443; do timeout 5 bash -c "</dev/tcp/$t" && echo "$t ok" || echo "$t BLOCKED"; done'
 ```
 
-Good: seven files listed, at least 400 MB in the `available` column (the portal is capped at 256 MB), the commented `ops01.lab` line, `port 8000 free`, and four `ok` lines. DC01 on 636 is the one path mon01 has not used before.
+Good: seven files listed, at least 400 MB in the `available` column (the portal is capped at 256 MB), `port 8000 free`, and four `ok` lines. DC01 on 636 is the one path mon01 has not used before.
 
 **9.2 Copy the portal's files** (bash, pve01):
 
@@ -304,16 +304,17 @@ runuser -u portal -- find /var/log/remote -type f -readable 2>/dev/null | head -
 
 Good: `127.0.0.1:8000`, never `*:8000`, and nothing after it. A file name on the last line would mean the portal's user can read the syslog copies [027]: stop and fix that first.
 
-Then turn on the portal's block in Caddy (bash, mon01). Caddy restarts, so Zabbix and Grafana pages drop for a second:
+Then add the portal's block to Caddy (bash, mon01): append the `ops01.lab.rwglover.com:443` block from [`monitoring/mon01/Caddyfile`](../../monitoring/mon01/Caddyfile) to `/etc/caddy/Caddyfile`. Indent with spaces when pasting into a shell, because tabs trigger completion. Caddy restarts, so Zabbix and Grafana pages drop for a second:
 
 ```bash
 cp /etc/caddy/Caddyfile /root/Caddyfile.before-portal
-sed -i '/^# ops01\.lab\.rwglover\.com:443 {$/,/^# }$/s/^# //' /etc/caddy/Caddyfile
+nano /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile && systemctl restart caddy
+grep -c '^ops01.lab' /etc/caddy/Caddyfile
 systemctl is-active caddy portal zabbix-server grafana-server rsyslog
 ```
 
-Good: `Valid configuration` and five times `active`, and `grep -c '^ops01.lab' /etc/caddy/Caddyfile` prints `1`. If it prints `0`, the commented block was never in mon01's file (that happened on 2026-12-29) and the `sed` changed nothing: append the block from [`monitoring/mon01/Caddyfile`](../../monitoring/mon01/Caddyfile) without the `# ` prefixes, then validate and restart again. If Caddy fails, `cp /root/Caddyfile.before-portal /etc/caddy/Caddyfile && systemctl restart caddy` puts it back.
+Good: `Valid configuration`, `1`, and five times `active`. If Caddy fails, `cp /root/Caddyfile.before-portal /etc/caddy/Caddyfile && systemctl restart caddy` puts it back.
 
 **9.4 Test it before anything points at it** (PowerShell, RWGCMD01). `--ssl-no-revoke` is there because RWGCMD01 can't resolve the CRL address:
 
@@ -321,7 +322,7 @@ Good: `Valid configuration` and five times `active`, and `grep -c '^ops01.lab' /
 curl.exe --ssl-no-revoke -s -o NUL -w "%{http_code}\n" --resolve ops01.lab.rwglover.com:443:172.20.10.31 https://ops01.lab.rwglover.com/
 ```
 
-Good: `401` (certificate accepted, login required). Then remove the copies (bash, mon01): `rm -r /root/ops01-move`.
+Good: `401` (certificate accepted, login required). `000` with `SEC_E_INTERNAL_ERROR` means Caddy has no certificate for that name: the block is missing from its file. Then remove the copies (bash, mon01): `rm -r /root/ops01-move`.
 
 **9.5 Switch the name** (fw01 web UI, Services > DNS Resolver > Host Overrides): edit `ops01` to IP `172.20.10.31`, Description `ops portal, now on mon01 (decision 025)`. Save, Apply Changes. Then on RWGCMD01 (PowerShell): `ipconfig /flushdns`. Open https://ops01.lab.rwglover.com, sign in, all checks green. To go back, set the IP to `172.20.10.30` again.
 
@@ -330,5 +331,5 @@ Good: `401` (certificate accepted, login required). Then remove the copies (bash
 ## Afterwards
 
 - Add 111 to the nightly backup job when `backup1` exists [017].
-- After Part 9, update README, CLAUDE.md, architecture, the network diagram, `portal/README.md`, `monitoring/mon01/Caddyfile` (uncomment the block) and the Grafana dashboards (drop the ops01 container tiles).
+- Part 9 was done on 2026-12-29, and the docs and dashboards were updated with it. Left: `pct destroy 110` about 2027-01-05, then drop ops01 from `CLAUDE.md`.
 - Fill in decision 025's **Verified** line and drop *(planned)* from its heading.

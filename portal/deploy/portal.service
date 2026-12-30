@@ -1,4 +1,4 @@
-# /etc/systemd/system/portal.service on ops01
+# /etc/systemd/system/portal.service on mon01
 [Unit]
 Description=RWG lab ops portal
 After=network-online.target
