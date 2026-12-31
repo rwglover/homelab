@@ -61,7 +61,7 @@ Admin accounts follow the Microsoft tier model [007]. Each person gets separate 
 
 | Tier | Account pattern | Scope |
 |---|---|---|
-| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used from MGMT01's console [024]. SSH with a typed password from RWGCMD01 still works [032]; blocking it is pending [024]. |
+| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used from MGMT01 only [024, 033]. fw01 rejects SSH, Remote Desktop and WinRM from RWGCMD01 to Tier 0 servers. |
 | Tier 1 | `t1-<user>` | Member servers |
 | Tier 2 | `t2-<user>` | Workstations (local admin on clients) |
 | Standard | `<user>` | Day-to-day work, no admin rights |
@@ -100,7 +100,7 @@ RWGCMD01 is a ThinkPad that manages the lab and runs automation against it, incl
 - **Not domain-joined**, so it caches no domain passwords.
 - SSH with keys into scoped, per-target accounts on the servers; password SSH disabled where possible; JEA endpoints under evaluation.
 - Wired only (Wi-Fi off), so the firewall is the single path into the lab. Off-site, it is reached over Tailscale Remote Desktop only [014].
-- Its SSH key is no longer accepted on DC01 or CA01 [032]. Tier 0 passwords are still typed on it for some SSH sessions, and MGMT01's console is opened from it [024], so it is still treated as a Tier 0 device.
+- It can't log on to Tier 0 servers directly: its SSH key is gone from all of them [032, 033], and fw01 rejects SSH, Remote Desktop and WinRM from it [033]. It still manages pve01 and opens MGMT01 through the pve01 web shell, so it is still treated as a Tier 0 device.
 - Everything it runs lives in this repository.
 
 ## Ops portal

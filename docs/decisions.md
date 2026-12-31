@@ -392,7 +392,7 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Why:** RDP from RWGCMD01 would need Kerberos from the Management LAN to DC01, because Protected Users blocks the NTLM fallback [011]. Trade-off: the Proxmox console is opened from RWGCMD01, so Tier 0 passwords are still typed on that keyboard, and whoever controls pve01 controls MGMT01. RWGCMD01 therefore stays treated as Tier 0 [023] for now.
 
-**Verified:** 2026-12-30: `qm config 104` matches the plan and the QEMU guest agent answers. The name, address, time zone and all four RSAT features are in place. After the join, `Test-ComputerSecureChannel` returns True. Signed in at the console as t0-rglover, `Get-ADComputer` shows MGMT01 in `OU=Tier0,OU=Computers,OU=RWG`, `Get-GPO -All` lists the policies, `Get-DnsServerZone -ComputerName DC01` lists the zones, and `certutil -pingadmin` reaches the issuing CA on CA01. Pending: confirm Remote Desktop is off and Windows Update works from VLAN 20, a Tier 0 SSH key generated on MGMT01 [032], fw01 rules from MGMT01 to DC02 and gw01, tier logon restrictions, blocking RWGCMD01's logon paths to Tier 0, and the nightly backup of VM 104 once `backup1` exists [017].
+**Verified:** 2026-12-30: `qm config 104` matches the plan and the QEMU guest agent answers. The name, address, time zone and all four RSAT features are in place. After the join, `Test-ComputerSecureChannel` returns True. Signed in at the console as t0-rglover, `Get-ADComputer` shows MGMT01 in `OU=Tier0,OU=Computers,OU=RWG`, `Get-GPO -All` lists the policies, `Get-DnsServerZone -ComputerName DC01` lists the zones, and `certutil -pingadmin` reaches the issuing CA on CA01. 2026-12-31: Remote Desktop is off and Windows Update works. Access changed in [033], which also covers the SSH key, the fw01 rules and the block on RWGCMD01. Pending: tier logon restrictions, and the nightly backup of VM 104 once `backup1` exists [017].
 
 ## 025 – Monitoring server: Zabbix 8.0 LTS on mon01
 
@@ -537,4 +537,22 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Why:** Tier 0 changes are rare, so slower access for a while costs little. Automation on the workstation can no longer log on to a Tier 0 server unattended. Trade-off: SSH with a typed Tier 0 password still works from RWGCMD01, and copying the backup scripts to CA01 on 2026-12-28 [029] used it. RWGCMD01 therefore stays treated as Tier 0 [023] until MGMT01 takes over.
 
-**Verified:** 2026-12-22: `Set-Tier0SshKeys.ps1`, run on DC01 and CA01, lists 0 administrator keys on each. On pve01, root accepts only the host's own key. 2026-12-28: SSH from RWGCMD01 to CA01 asks for a password. Pending: the same key check on DC02.
+**Verified:** 2026-12-22: `Set-Tier0SshKeys.ps1`, run on DC01 and CA01, lists 0 administrator keys on each. On pve01, root accepts only the host's own key. 2026-12-28: SSH from RWGCMD01 to CA01 asks for a password. 2026-12-31: DC02 checked, no workstation key there. MGMT01's key is in place and RWGCMD01 is blocked [033].
+
+## 033 – Tier 0 servers are reached from MGMT01 only
+
+**Date:** 2026-12-31
+
+**Context:** MGMT01 was built with console access only [024]. Its Proxmox console can't paste, and it had no SSH key and no path to DC02 or gw01, so RWGCMD01 still had to be able to log on to Tier 0.
+
+**Decision:**
+- MGMT01 accepts SSH from pve01 (172.20.10.10) only, set in its Windows Firewall. The way in is the pve01 web shell and the `mgmt01` alias in root's SSH config there. The Proxmox console stays as the fallback. This replaces "console only" in [024]. Remote Desktop stays off.
+- t0-rglover has a passphrase-protected ed25519 key made on MGMT01. It is the only administrator key on DC01, CA01 and DC02 and the only root key on gw01. The workstation's key came off gw01.
+- fw01, SERVERS: MGMT01 → alias `T0_CLOUD` (DC02, gw01) on TCP 22. DC02's Windows Firewall also allows SSH from MGMT01.
+- fw01, LAN: RWGCMD01 → alias `T0_ALL` (DC01, CA01, MGMT01, DC02, gw01) is rejected on alias `T0_LOGON_PORTS`: SSH, Remote Desktop and WinRM.
+- RWGCMD01 keeps its backup to gw01 on TCP 8000 [028] and CA01's web pages on TCP 80.
+- No SSH profile or jump host on RWGCMD01 for MGMT01.
+
+**Why:** RWGCMD01 is reachable from off-site and runs automation [014, 023], so it should hold no direct logon path to Tier 0. pve01 already controls MGMT01 as its hypervisor, so letting it in over SSH adds little. Trade-off: RWGCMD01 still manages pve01, because MGMT01 is a VM there and can't be the only way in. That leaves a path through the hypervisor, and Tier 0 passwords are still typed on RWGCMD01's keyboard, so it stays treated as Tier 0 [023]. Hardening pve01 is separate work.
+
+**Verified:** 2026-12-31: Remote Desktop is off on MGMT01 and a Windows Update search succeeds. With the new key, `ssh ... hostname` from MGMT01 answers on DC01, CA01, DC02 and gw01. DC02 lists only MGMT01's key, which closes the check left open in [032]. From RWGCMD01, TCP 22 fails to DC01, CA01, DC02 and gw01, while gw01 TCP 8000, CA01 TCP 80 and pve01 TCP 8006 still connect. Remote Desktop and WinRM are covered by the same rule but weren't tested one by one. Pending: tier logon restrictions, tested on a domain client VM first.

@@ -28,7 +28,7 @@ flowchart TB
         dc01["DC01<br/>AD DS + DNS<br/>Server 2025 Core<br/>172.20.20.10"]
         ca01["CA01<br/>Enterprise issuing CA<br/>172.20.20.11"]
         rootca["ROOTCA01<br/>offline root CA<br/>(powered off)"]
-        mgmt01["MGMT01<br/>Tier 0 admin VM<br/>Server 2025, console only<br/>172.20.20.12"]
+        mgmt01["MGMT01<br/>Tier 0 admin VM<br/>Server 2025<br/>172.20.20.12"]
         wazuh["Wazuh<br/>security monitoring<br/>(planned)"]
     end
 
@@ -68,6 +68,9 @@ flowchart TB
     dc02 -. "TCP 514 syslog, via the tunnel" .-> mon01
     fw01 -. "UDP 514 syslog" .-> mon01
     ca01 -. "TCP 514 backup status" .-> mon01
+    pve01 -. "TCP 22 SSH" .-> mgmt01
+    mgmt01 -. "TCP 22 SSH" .-> dc02
+    mgmt01 -. "TCP 22 SSH" .-> gw01
     web01 -. "TCP 636 LDAPS only (planned)" .-> dc01
     changedev -. "TCP 636 LDAPS only (planned)" .-> dc01
     dc01 <-. "AD replication only" .-> dc02
@@ -104,6 +107,9 @@ flowchart LR
     G -- "514 syslog (DC02)" --> M
     F["fw01"] -- "WireGuard outbound" --> G["gw01 / DC02"]
     DC <-. "AD replication over the tunnel" .-> G
+    P["pve01"] -- "22 SSH" --> T["MGMT01"]
+    T -- "22 SSH" --> G
+    R["RWGCMD01"] -. "22, 3389, 5985-5986: rejected" .-> T0["Tier 0 servers"]
     W -. "blocked" .-> G
     X["Any VLAN"] -. "anything else: blocked" .-> Y["Other VLANs"]
 ```

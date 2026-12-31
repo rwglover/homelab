@@ -7,7 +7,7 @@ Status (2026-12-19): gw01 is built, the tunnel from fw01 is up, `nftables.conf` 
 | File | Goes to | What it does |
 |---|---|---|
 | `wg0.conf.example` | `/etc/wireguard/wg0.conf` | Tunnel to fw01 (172.20.98.2). fw01 dials out, so its peer has no Endpoint. |
-| `nftables.conf` | `/etc/nftables.conf` | Drops everything inbound except WireGuard; SSH and rest-server only through wg0; NAT for the VPC. |
+| `nftables.conf` | `/etc/nftables.conf` | Drops everything inbound except WireGuard; SSH and rest-server only through wg0; NAT for the VPC. SSH is for MGMT01: fw01 passes it and rejects RWGCMD01 [033]. |
 | `rest-server.service` | `/etc/systemd/system/` | rest-server 0.15.0, `--append-only --private-repos`, listening on 172.20.98.2:8000 only. |
 | `setup-rest-server.sh` | run on gw01 | Installs rest-server (SHA-256 checked), its service account, the `dc01` login and the unit. |
 
