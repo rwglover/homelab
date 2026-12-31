@@ -53,7 +53,7 @@ flowchart LR
 | ROOTCA01 | Offline root CA (powered off) | Windows Server 2025 | Servers |
 | RWGCMD01 | Management workstation and automation host (Lenovo ThinkPad, 16 GB, not domain-joined) | Windows 11 Pro | Management, 172.20.10.20 |
 | mon01 | Monitoring: Zabbix 8.0 LTS, Grafana and the ops portal (LXC) | Debian 13, PostgreSQL, Caddy | Management, 172.20.10.31 |
-| MGMT01 | Tier 0 management VM *(planned)* | Windows Server 2025 | Servers |
+| MGMT01 | Tier 0 management VM, Proxmox console access only [024] | Windows Server 2025 | Servers, 172.20.20.12 |
 | WEB-01 | Web server and SSO *(planned)* | Debian, nginx, Keycloak | DMZ |
 | Wazuh | Security monitoring *(planned)* | Ubuntu 24.04 | Servers |
 | gw01 | Cloud WireGuard gateway and backup target | Debian 12 on Vultr | Cloud, tunnel 172.20.98.2 |
@@ -96,7 +96,8 @@ CLAUDE.md              rules for AI agents working in this repo
 - [x] Monitoring server with SNMP, central syslog and Grafana dashboards [025, 026, 027, 031]
 - [ ] More alerts: DC health, WireGuard handshakes
 - [ ] Security monitoring: Wazuh with a tier-aware containment responder [019]
-- [ ] Tier logon restrictions and the Tier 0 management VM
+- [x] Tier 0 management VM [024]
+- [ ] Tier logon restrictions
 - [ ] DMZ web server with Keycloak SSO federated to AD over LDAPS
 - [ ] Off-site WireGuard for admin devices
 - [ ] VM templates, Terraform (Proxmox provider) and Ansible

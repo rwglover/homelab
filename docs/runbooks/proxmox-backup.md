@@ -298,7 +298,7 @@ The 2026-12-15 interim backups of 101 and 102 on `local` sit on the same disk as
 
 ## Later
 
-- **QEMU guest agent** on the Windows VMs, so snapshot backups freeze the file system through VSS. Today the backups are crash-consistent, which AD and the CA database survive, but VSS is cleaner. Check with `qm config 101 | grep agent`.
+- **QEMU guest agent** on DC01 and CA01 (MGMT01 has it [024]), so snapshot backups freeze the file system through VSS. Today their backups are crash-consistent, which AD and the CA database survive, but VSS is cleaner. Check with `qm config 101 | grep agent`.
 - **Alerts:** a failed backup should show up in monitoring (Phase 3) or the ops portal.
 - **Off-site AD backups:** covered by decision [020](../decisions.md) and `cloud/gw01/README.md`, not this runbook.
 - **Proxmox Backup Server** if a NAS arrives: deduplication and client-side encryption. A bigger change, so it gets its own decision.

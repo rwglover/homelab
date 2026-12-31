@@ -93,7 +93,7 @@ qm resume 102
 ## Gaps on purpose
 
 - The GS308E has no SNMP, so traffic that stays inside one VLAN isn't counted [026].
-- Windows VMs have no guest agent or Zabbix agent, so their C: drives aren't on the Disk dashboard. Adding one is a Tier 0 change and needs its own decision.
+- DC01 and CA01 have no guest agent or Zabbix agent, so their C: drives aren't on the Disk dashboard. MGMT01 has the guest agent [024]; whether its C: drive shows up hasn't been checked. Adding an agent is a Tier 0 change and needs its own decision.
 - DC02 and gw01 aren't polled (would need a new tun_wg1 rule).
 
 ## Troubleshooting

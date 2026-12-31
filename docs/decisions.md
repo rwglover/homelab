@@ -377,6 +377,23 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Verified:** 2026-12-21: hostname RWGCMD01, Lenovo ThinkPad, 16 GB, Windows 11 Pro, in WORKGROUP. Ethernet has 172.20.10.20 from the static mapping, Wi-Fi is disconnected, and Tailscale is up. Pending: confirm the SSH key and the dc01 and ca01 aliases [015] are on the ThinkPad, and that the old XPS no longer holds that key.
 
+## 024 – MGMT01, the Tier 0 management VM
+
+**Date:** 2026-12-30
+
+**Context:** Tier 0 work needs a machine of its own. The graphical AD, Group Policy, DNS and CA consoles can't run on the Server Core hosts, and RWGCMD01 is not domain-joined, is reachable from off-site and runs automation [014, 023]. Plan: [plans/mgmt01.md](../plans/mgmt01.md).
+
+**Decision:**
+- MGMT01 is VM 104 on pve01: 2 vCPU, 4 GB RAM, 64 GB on `local-lvm`, UEFI with vTPM, VirtIO disk and network, on VLAN 20 at 172.20.20.12 with DC01 as DNS. `scripts/New-MGMT01-VM.sh` builds the same layout.
+- Windows Server 2025 Standard Evaluation with Desktop Experience. The plan said Datacenter; Standard has everything this role needs.
+- Joined to ad.rwglover.com in the new OU `RWG/Computers/Tier0`, which gives the coming logon restrictions one place to target.
+- RSAT for AD DS, Group Policy, DNS and AD CS goes here, not on a workstation [014].
+- Access is through the Proxmox console only. Remote Desktop is to stay off, and this build adds no firewall rules.
+
+**Why:** RDP from RWGCMD01 would need Kerberos from the Management LAN to DC01, because Protected Users blocks the NTLM fallback [011]. Trade-off: the Proxmox console is opened from RWGCMD01, so Tier 0 passwords are still typed on that keyboard, and whoever controls pve01 controls MGMT01. RWGCMD01 therefore stays treated as Tier 0 [023] for now.
+
+**Verified:** 2026-12-30: `qm config 104` matches the plan and the QEMU guest agent answers. The name, address, time zone and all four RSAT features are in place. After the join, `Test-ComputerSecureChannel` returns True. Signed in at the console as t0-rglover, `Get-ADComputer` shows MGMT01 in `OU=Tier0,OU=Computers,OU=RWG`, `Get-GPO -All` lists the policies, `Get-DnsServerZone -ComputerName DC01` lists the zones, and `certutil -pingadmin` reaches the issuing CA on CA01. Pending: confirm Remote Desktop is off and Windows Update works from VLAN 20, a Tier 0 SSH key generated on MGMT01 [032], fw01 rules from MGMT01 to DC02 and gw01, tier logon restrictions, blocking RWGCMD01's logon paths to Tier 0, and the nightly backup of VM 104 once `backup1` exists [017].
+
 ## 025 – Monitoring server: Zabbix 8.0 LTS on mon01
 
 **Date:** 2026-12-21
