@@ -68,7 +68,7 @@ Verified when: the pull request shows decision 024 and the README, architecture 
 Files to touch: `docs/decisions.md`, `README.md`, `docs/architecture.md`, `docs/network-diagram.md`, `plans/mgmt01.md`
 
 #### Step 4.1: Decision 024 and doc updates (Size: S)
-- Acceptance criteria: decision 024 records the build, the console-only access choice and the verification results. MGMT01 is no longer marked *(planned)* in the README hosts table or the network diagram. The roadmap item stays unchecked, because logon restrictions are still to come.
+- Acceptance criteria: decision 024 records the build, the console-only access choice and the verification results. MGMT01 is no longer marked *(planned)* in the README hosts table or the network diagram. The roadmap item is split: the VM is ticked, and logon restrictions stay open.
 - Verification command: `git diff --stat main` lists only those files
 - Files likely touched: as above
 - Test seams: review in the pull request

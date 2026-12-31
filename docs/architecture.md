@@ -61,7 +61,7 @@ Admin accounts follow the Microsoft tier model [007]. Each person gets separate 
 
 | Tier | Account pattern | Scope |
 |---|---|---|
-| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used from MGMT01's console [024]. SSH with a typed password from RWGCMD01 still works until fw01 blocks it [032]. |
+| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used from MGMT01's console [024]. SSH with a typed password from RWGCMD01 still works [032]; blocking it is pending [024]. |
 | Tier 1 | `t1-<user>` | Member servers |
 | Tier 2 | `t2-<user>` | Workstations (local admin on clients) |
 | Standard | `<user>` | Day-to-day work, no admin rights |
