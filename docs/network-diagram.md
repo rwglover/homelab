@@ -21,6 +21,7 @@ flowchart TB
     subgraph mgmt["LAN / Management: 172.20.10.0/24"]
         pve01["pve01<br/>Proxmox VE 9<br/>172.20.10.10"]
         win11["RWGCMD01<br/>management workstation, ThinkPad<br/>Windows 11, not domain-joined<br/>172.20.10.20"]
+        console01["console01<br/>rack touchscreen, Raspberry Pi 5<br/>172.20.10.32 (planned)"]
         mon01["mon01<br/>Zabbix 8.0, Grafana, ops portal<br/>Debian LXC<br/>172.20.10.31"]
     end
 
@@ -63,6 +64,7 @@ flowchart TB
 
     win11 -. "TCP 80 CRL/AIA" .-> ca01
     mon01 -. "TCP 80 check and CRLs" .-> ca01
+    console01 -. "TCP 80 CRLs (planned)" .-> ca01
     mon01 -. "ICMP, TCP 389 check, TCP 636 cert expiry" .-> dc01
     dc01 -. "TCP 514 syslog" .-> mon01
     dc02 -. "TCP 514 syslog, via the tunnel" .-> mon01
@@ -83,7 +85,7 @@ DC01, CA01, ROOTCA01, MGMT01, Wazuh, WEB-01 and change-dev01 are VMs on pve01, a
 | Network | Subnet | Gateway | Purpose |
 |---|---|---|---|
 | Lab supernet | 172.20.0.0/16 | | Everything in the lab |
-| LAN / Management | 172.20.10.0/24 | 172.20.10.1 | Hypervisor (.10), firewall GUI (.1), management workstation (.20), monitoring server and ops portal (.31). Keep .30 free until the powered-off ops01 is destroyed, about 2027-01-05. DHCP pool .100 to .200, static mappings outside it |
+| LAN / Management | 172.20.10.0/24 | 172.20.10.1 | Hypervisor (.10), firewall GUI (.1), management workstation (.20), monitoring server and ops portal (.31), rack console (.32, planned) [034]. Keep .30 free until the powered-off ops01 is destroyed, about 2027-01-05. DHCP pool .100 to .200, static mappings outside it |
 | VLAN 20 SERVERS | 172.20.20.0/24 | fw01 | Domain controller, CAs, management VM, Wazuh (planned) |
 | VLAN 30 CLIENTS | 172.20.30.0/24 | 172.20.30.1 | Domain workstations |
 | VLAN 40 DMZ | 172.20.40.0/24 | 172.20.40.1 | Internet-facing services |

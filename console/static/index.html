@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Lab metro</title>
+<link rel="stylesheet" href="/console.css">
+</head>
+<body>
+<div id="screen">
+  <header>
+    <h1 id="headline" aria-live="polite">Starting up</h1>
+    <div id="clock"><time id="time"></time><span id="date"></span></div>
+  </header>
+  <main>
+    <svg id="map" viewBox="0 88 1280 552" role="group" aria-label="Lab network map"></svg>
+    <section id="timetable" hidden>
+      <table>
+        <thead><tr><th>Due</th><th>What</th><th>Where</th><th>Status</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+    <section id="problems" hidden></section>
+    <aside id="sheet" hidden></aside>
+  </main>
+  <nav>
+    <button data-view="map" aria-pressed="true">Map</button>
+    <button data-view="timetable" aria-pressed="false">Timetable</button>
+    <button data-view="problems" aria-pressed="false">Problems <b id="count" hidden></b></button>
+  </nav>
+</div>
+<script src="/console.js"></script>
+</body>
+</html>

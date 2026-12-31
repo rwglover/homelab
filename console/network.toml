@@ -1,0 +1,264 @@
+# The metro map: every line, station and scheduled job the console shows.
+# Not secret: names and addresses here are already in docs/.
+# Coordinates are pixels on the 1280x720 screen. The map area is y 96 to 636.
+
+[night]                 # dims the screen; a station going down lights it up again
+start = "22:30"
+end = "06:30"
+
+# ---- Lines. "interface" is the fw01 interface in Zabbix (PFSense by SNMP). ----
+# Points run from fw01 outwards. Traffic fw01 receives moves towards fw01.
+
+[[line]]
+id = "internet"
+name = "WAN"
+detail = "The upstream link"
+color = "#E6ECF7"
+interface = "re1"
+points = [[300, 366], [110, 366]]
+label = [96, 334]
+
+[[line]]
+id = "remote"
+name = "Remote admin"
+detail = "WireGuard, 172.20.99.0/24"
+color = "#4FB286"
+interface = "tun_wg0"
+points = [[300, 282], [210, 192], [110, 192]]
+label = [96, 162]
+
+[[line]]
+id = "mgmt"
+name = "Management"
+detail = "Untagged, 172.20.10.0/24"
+color = "#2FD3E8"
+interface = "re0"
+note = "fw01 counts this on the port all VLANs share, so it can include their traffic."
+points = [[300, 282], [378, 282], [484, 176], [1130, 176]]
+label = [492, 148]
+
+[[line]]
+id = "servers"
+name = "Servers"
+detail = "VLAN 20, 172.20.20.0/24"
+color = "#A78BFA"
+interface = "re0.20"
+points = [[300, 324], [444, 324], [476, 292], [1130, 292]]
+label = [492, 266]
+
+[[line]]
+id = "clients"
+name = "Clients"
+detail = "VLAN 30, 172.20.30.0/24"
+color = "#C3D94E"
+interface = "re0.30"
+points = [[300, 366], [444, 366], [484, 406], [640, 406]]
+label = [492, 380]
+
+[[line]]
+id = "dmz"
+name = "DMZ"
+detail = "VLAN 40, 172.20.40.0/24"
+color = "#F283BC"
+interface = "re0.40"
+points = [[300, 408], [444, 408], [526, 490], [668, 490], [752, 406], [950, 406]]
+label = [768, 380]
+
+[[line]]
+id = "cloud"
+name = "Cloud tunnel"
+detail = "WireGuard to Vultr, 172.20.98.0/24"
+color = "#6B93FF"
+interface = "tun_wg1"
+points = [[300, 450], [350, 450], [460, 560], [950, 560]]
+label = [650, 534]
+
+# ---- Stations ----
+# check:  a Zabbix item that is 1 when the host answers (host, item)
+# vm:     the guest's name in the Proxmox items on host pve01
+# probe:  a TCP port this Pi tries by itself, so it still knows when mon01 is gone
+# on_pve: goes down with pve01
+# stopped: what a stopped guest means: "down" (default) or "closed" (normal)
+# running: "warn" when a running guest is the odd case (the offline root CA)
+
+[[station]]
+id = "world"
+name = "Internet"
+role = "The way out, through the upstream router"
+at = [110, 366]
+probe = "1.1.1.1:443"
+
+[[station]]
+id = "peers"
+name = "Remote devices"
+role = "Phone, tablet and laptop, over WireGuard"
+at = [110, 192]
+
+[[station]]
+id = "fw01"
+name = "fw01"
+role = "pfSense firewall. Every line changes here."
+at = [300, 366]
+hub = [264, 468]
+address = "172.20.10.1"
+check = ["fw01", "ICMP ping"]
+probe = "172.20.10.1:443"
+
+[[station]]
+id = "sw01"
+name = "sw01"
+role = "Netgear GS308E switch"
+at = [560, 176]
+check = ["sw01", "ICMP ping"]
+
+[[station]]
+id = "pve01"
+name = "pve01"
+role = "Proxmox host. The servers run on it."
+at = [750, 176]
+address = "172.20.10.10"
+probe = "172.20.10.10:8006"
+
+[[station]]
+id = "mon01"
+name = "mon01"
+role = "Zabbix, Grafana, syslog and the ops portal"
+at = [940, 176]
+address = "172.20.10.31"
+check = ["mon01", "Zabbix agent ping"]
+probe = "172.20.10.31:443"
+on_pve = true
+
+[[station]]
+id = "rwgcmd01"
+name = "RWGCMD01"
+role = "Management workstation"
+at = [1130, 176]
+address = "172.20.10.20"
+
+[[station]]
+id = "dc01"
+name = "DC01"
+role = "Active Directory and DNS"
+at = [560, 292]
+address = "172.20.20.10"
+check = ["DC01", "LDAP Port 389"]
+vm = "QEMU [DC01]"
+on_pve = true
+
+[[station]]
+id = "ca01"
+name = "CA01"
+role = "Issuing CA. Serves the CRLs."
+at = [750, 292]
+address = "172.20.20.11"
+check = ["CA01", "HTTP Port 80"]
+probe = "172.20.20.11:80"
+vm = "QEMU [CA01]"
+on_pve = true
+
+[[station]]
+id = "mgmt01"
+name = "MGMT01"
+role = "Tier 0 admin VM"
+at = [940, 292]
+address = "172.20.20.12"
+vm = "QEMU [MGMT01]"
+stopped = "closed"
+on_pve = true
+
+[[station]]
+id = "rootca01"
+name = "ROOTCA01"
+role = "Offline root CA. Powered off on purpose."
+at = [1130, 292]
+vm = "QEMU [ROOTCA01]"
+stopped = "closed"
+running = "warn"
+on_pve = true
+
+[[station]]
+id = "change-dev01"
+name = "change-dev01"
+role = "Beta change portal"
+at = [950, 406]
+address = "172.20.40.10"
+vm = "QEMU [change-dev01]"
+on_pve = true
+
+[[station]]
+id = "gw01"
+name = "gw01"
+role = "Vultr gateway. Holds the off-site backups."
+at = [560, 560]
+address = "172.20.98.2"
+
+[[station]]
+id = "dc02"
+name = "DC02"
+role = "Second domain controller, on Vultr"
+at = [950, 560]
+address = "172.31.20.4"
+
+# ---- Timetable: jobs that run on a clock (local time) ----
+# item: the log item in Zabbix on host mon01 (decision 030)
+
+[[backup]]
+station = "dc01"
+item = "DC01 backup status"
+at = "03:30"
+late_hours = 26
+
+[[backup]]
+station = "ca01"
+item = "CA01 backup status"
+at = "04:00"
+late_hours = 26
+
+[[backup]]
+station = "rwgcmd01"
+item = "RWGCMD01 backup status"
+at = "12:30"
+late_hours = 72
+
+[[crl]]
+name = "Root CA revocation list"
+url = "http://172.20.20.11/CertEnroll/RWG%20Root%20CA.crl"
+warn_hours = 1440
+crit_hours = 720
+
+[[crl]]
+name = "Issuing CA revocation list, weekly"
+url = "http://172.20.20.11/CertEnroll/RWG%20Issuing%20CA%2001.crl"
+warn_hours = 48
+crit_hours = 12
+
+[[crl]]
+name = "Issuing CA revocation list, daily"
+url = "http://172.20.20.11/CertEnroll/RWG%20Issuing%20CA%2001+.crl"
+warn_hours = 6
+crit_hours = 1
+
+[[cert]]
+name = "fw01 web certificate"
+station = "fw01"
+endpoint = "172.20.10.1:443"
+server_name = "fw01.lab.rwglover.com"
+warn_hours = 1440
+crit_hours = 336
+
+[[cert]]
+name = "pve01 web certificate"
+station = "pve01"
+endpoint = "172.20.10.10:8006"
+server_name = "pve01.lab.rwglover.com"
+warn_hours = 1440
+crit_hours = 336
+
+[[cert]]
+name = "mon01 web certificate"
+station = "mon01"
+endpoint = "172.20.10.31:443"
+server_name = "mon01.lab.rwglover.com"
+warn_hours = 1440
+crit_hours = 336

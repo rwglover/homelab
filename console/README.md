@@ -1,0 +1,40 @@
+# Rack console
+
+A 9 inch touchscreen in the rack that shows the lab as a live metro map. A Raspberry Pi 5 drives it.
+
+- **Map**: each network is a line and each machine is a station. Trains move with the real traffic on fw01's interfaces. A machine that stops answering turns red and the top bar says so in words. Tap a station for its checks, or a line name for the last hour of traffic.
+- **Timetable**: when each backup runs next and how the last one went, plus the expiry of the CRLs and web certificates.
+- **Problems**: what Zabbix has open. Tap one to jump to its station.
+
+After two minutes without a tap it goes back to the map. It dims at night, and lights up by itself if something goes down.
+
+Status: built and tested with sample data, not installed yet (decision 034). Setup: [runbook](../docs/runbooks/rack-console.md).
+
+## Design
+
+| Choice | Why |
+|---|---|
+| Runs on the Pi, not on mon01 | mon01 is a container on pve01. If pve01 dies, Zabbix and Grafana go with it. The Pi keeps running and says so. |
+| Two sources: Zabbix, and the Pi's own TCP checks | Zabbix has the detail. The Pi's checks still work when Zabbix doesn't, and show when the two disagree. |
+| A machine nobody checks says "No check yet" | gw01, DC02 and RWGCMD01 have no liveness check in Zabbix. The map doesn't pretend they are up. |
+| Own Zabbix user and token, three `get` methods | The Pi sits in the open. If it walks off, delete one token and nothing else breaks. |
+| Python standard library plus `python3-cryptography` from apt | No pip on the Pi, so automatic OS updates cover the lot, once the runbook check passes. |
+| Web server on 127.0.0.1 only | Nothing on the network can open the console. |
+| Cage and Chromium, no desktop | Cage shows one program and nothing behind it. A browser policy blocks every other address. |
+
+Lines, stations and jobs are all in [`network.toml`](network.toml). To add a machine, add a `[[station]]` block with its place on the map and its Zabbix item.
+
+## Preview and tests
+
+Bash, from the repo root:
+
+```bash
+python3 console/preview/build.py preview.html   # open it in any browser, sample data only
+cd console && pip install -r requirements-dev.txt && pytest && ruff check .
+```
+
+## Known limits
+
+- fw01 counts Management traffic on `re0`, the port all VLANs share, so that line can include VLAN traffic too.
+- MGMT01 and change-dev01 are checked through Proxmox only, and Proxmox calls a paused VM "running".
+- Dimming is done in the picture. The panel's backlight only changes with the buttons on its back.
