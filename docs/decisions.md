@@ -434,6 +434,8 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Verified:** 2026-12-22: from mon01, an SNMPv3 authPriv `snmpget` returned sysName `fw01.lab.rwglover.com` and `snmpwalk` listed 11 interfaces (`re0`, `re0.20`, `re0.30`, `re0.40`, `re1`, `tun_wg0`, `tun_wg1` and system interfaces). A v2c query with community `public` timed out. Zabbix polls fw01 with `PFSense by SNMP`. `net-snmpd` is running and the LAN rule `mon01 SNMP poll to fw01 (decision 026)` is in place.
 
+**Update 2026-12-30:** On 2026-12-28 fw01's SNMP items stopped for over an hour and no alert fired [031]. The template's own trigger, "PFSense: No SNMP data collection" (Warning), fires only when Zabbix marks SNMP as unavailable for 5 minutes, which probably didn't happen that night. The fw01 host now also has a High trigger, `fw01 SNMP data stopped`: `nodata(/fw01/pfsense.state.table.count,10m)=1`. It fires when values stop arriving, whatever the reason. Tested the same day by stopping `net-snmpd` on fw01 for about 10 minutes: the alert appeared in the Zabbix problem history, and SNMP was available again after the restart. That test covers an agent that is down, not a repeat of the 2026-12-28 decryption error.
+
 ## 027 – Central syslog on mon01
 
 **Date:** 2026-12-21
@@ -520,7 +522,7 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 
 **Why:** Grafana in the same container adds no new listener on the network and no firewall path. Read-only API access means a compromised Grafana can see monitoring data but change nothing in Zabbix or the lab. Keeping the dashboards in Git makes them reviewable and rebuildable. Trade-off: one more service in mon01, which already holds Zabbix and syslog, so losing mon01 loses the dashboards too until a restore.
 
-**Verified:** 2026-12-28: Grafana 13.4.1 installed and listening on 127.0.0.1:3000. The Zabbix data source test returned Zabbix API 8.0.1. All three dashboards show live data. fw01's SNMP items had stopped at about 18:46 MT with "Bad parse of ASN.1 type", while a hand `snmpget` from mon01 worked. Re-entering the SNMPv3 passphrases on the Zabbix host and restarting zabbix-server fixed it. No alert fired for that gap, so the fw01 "no SNMP data" trigger needs checking. Pause test: with CA01 suspended (`qm suspend 102`), the CA01 tile went red and `CA01 HTTP 80 down` (High) showed in Active problems within about a minute, while Proxmox still reported Running.
+**Verified:** 2026-12-28: Grafana 13.4.1 installed and listening on 127.0.0.1:3000. The Zabbix data source test returned Zabbix API 8.0.1. All three dashboards show live data. fw01's SNMP items had stopped at about 18:46 MT with "Bad parse of ASN.1 type", while a hand `snmpget` from mon01 worked. Re-entering the SNMPv3 passphrases on the Zabbix host and restarting zabbix-server fixed it. No alert fired for that gap; fixed on 2026-12-30 with a trigger on missing data [026]. Pause test: with CA01 suspended (`qm suspend 102`), the CA01 tile went red and `CA01 HTTP 80 down` (High) showed in Active problems within about a minute, while Proxmox still reported Running.
 
 ## 032 – Workstation SSH key removed from Tier 0 servers
 

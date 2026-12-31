@@ -142,6 +142,19 @@ If `PFSense by SNMP` isn't in the template list, search Templates for `pfsense` 
 
 **False alarm: "PFSense: DHCP server is not running".** pfSense now serves DHCP with Kea, and the template looks for the old ISC `dhcpd` process. Confirm DHCP is green in fw01 Status > Services, then disable that trigger on the fw01 host only: Data collection > Hosts > fw01 > Triggers, filter `DHCP`, click **Enabled** so it shows **Disabled**. Never change the template itself.
 
+**3.3 Add the "data stopped" alert.** The template's own "PFSense: No SNMP data collection" trigger only watches the SNMP availability flag, and it stayed quiet when polling broke on 2026-12-28. In Data collection > Hosts > `fw01` > Triggers > **Create trigger**:
+
+- Name: `fw01 SNMP data stopped`
+- Severity: High
+- Expression: `nodata(/fw01/pfsense.state.table.count,10m)=1`
+- Description: `No SNMP data from fw01 for 10 minutes. If a manual snmpget works, re-enter the SNMPv3 passphrases on the fw01 host and restart zabbix-server.`
+
+Don't point it at one of the `*.walk` items: they keep no history, so `nodata()` can't be trusted on them.
+
+**Test:** fw01 web UI > Status > Services, stop `net-snmpd` and wait a full 12 minutes. `fw01 SNMP data stopped` (High) shows in Zabbix under Monitoring > Problems. The built-in Warning shows first, after about 5 minutes. Start `net-snmpd` again and the alert clears.
+
+**If it fires for real:** run the `snmpget` test from 3.1. If that works while Zabbix gets nothing (item error "Bad parse of ASN.1 type"), re-enter both passphrases on the fw01 host's SNMP interface in Zabbix, then run `systemctl restart zabbix-server` in bash on mon01.
+
 ---
 
 ## Part 4 (optional): SNMPv3 on pve01 (15 min)
