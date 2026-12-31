@@ -96,7 +96,7 @@ Files to touch: `docs/decisions.md`, `README.md`, `docs/architecture.md`, `docs/
 ## Progress
 | Phase | Status |
 | --- | --- |
-| 1. Repo scripts | Not started |
-| 2. Windows install | Not started |
-| 3. Configure and join | Not started |
-| 4. Document | Not started |
+| 1. Repo scripts | Done |
+| 2. Windows install | Done (Standard Evaluation instead of Datacenter) |
+| 3. Configure and join | Done 2026-12-30 |
+| 4. Document | Done, decision 024 |

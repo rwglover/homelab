@@ -37,7 +37,7 @@ The lab uses 172.20.0.0/16, carved into one /24 per zone (the third octet matche
 | Zone | Contents | Policy |
 |---|---|---|
 | LAN / Management | Proxmox, firewall GUI, management workstation, ops portal, monitoring server | Admin access only |
-| VLAN 20 SERVERS | DC01, CA01, ROOTCA01, MGMT01 (planned) | Reached only on the ports each service needs |
+| VLAN 20 SERVERS | DC01, CA01, ROOTCA01, MGMT01 | Reached only on the ports each service needs |
 | VLAN 30 CLIENTS | Domain workstations | Can reach AD/DNS and the CA's enrollment and revocation endpoints |
 | VLAN 40 DMZ | WEB-01, change-dev01 (planned) | Outbound to DC01 on TCP 636 (LDAPS) only [022] |
 | Cloud | gw01, DC02 | Site-to-site tunnel started by fw01; DC02 has no public interface |
@@ -61,7 +61,7 @@ Admin accounts follow the Microsoft tier model [007]. Each person gets separate 
 
 | Tier | Account pattern | Scope |
 |---|---|---|
-| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used at a Tier 0 server's console, over SSH with a password until MGMT01 is ready, then only from MGMT01 [032]. |
+| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used from MGMT01's console [024]. SSH with a typed password from RWGCMD01 still works until fw01 blocks it [032]. |
 | Tier 1 | `t1-<user>` | Member servers |
 | Tier 2 | `t2-<user>` | Workstations (local admin on clients) |
 | Standard | `<user>` | Day-to-day work, no admin rights |
@@ -100,7 +100,7 @@ RWGCMD01 is a ThinkPad that manages the lab and runs automation against it, incl
 - **Not domain-joined**, so it caches no domain passwords.
 - SSH with keys into scoped, per-target accounts on the servers; password SSH disabled where possible; JEA endpoints under evaluation.
 - Wired only (Wi-Fi off), so the firewall is the single path into the lab. Off-site, it is reached over Tailscale Remote Desktop only [014].
-- Its SSH key is no longer accepted on DC01 or CA01 [032]. Tier 0 passwords are still typed on it for some SSH sessions, so it is treated as a Tier 0 device until MGMT01 takes over.
+- Its SSH key is no longer accepted on DC01 or CA01 [032]. Tier 0 passwords are still typed on it for some SSH sessions, and MGMT01's console is opened from it [024], so it is still treated as a Tier 0 device.
 - Everything it runs lives in this repository.
 
 ## Ops portal
