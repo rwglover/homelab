@@ -30,7 +30,7 @@ flowchart LR
 | **Off-site backups** | DC01's system state [020], the issuing CA's database and key [029], and the management workstation with mirrors of the GitHub repos [028] go daily, encrypted with restic, to an append-only store on gw01. Each machine has its own login and password, and each job reports its result to the monitoring server [030]. |
 | **Monitoring** | Zabbix 8.0 LTS on mon01 with read-only credentials [025]: SNMPv3 from the firewall [026], central syslog from the firewall and both domain controllers [027], and Grafana dashboards for uptime, bandwidth and disk [031]. |
 | **Endpoint** | The first domain-joined Windows 11 client left the domain to become the management workstation [014], so a domain test client VM will confirm workstation autoenrollment. |
-| **Management workstation** | RWGCMD01, a standalone ThinkPad on the Management LAN: wired only, trusts the lab PKI by importing the CA chain, key-based SSH, no domain passwords cached. Its SSH key is no longer accepted on the Tier 0 servers [014, 023, 032]. |
+| **Management workstation** | RWGCMD01, a standalone ThinkPad on the Management LAN: wired only, trusts the lab PKI by importing the CA chain, key-based SSH, no domain passwords cached. Its SSH key is gone from the Tier 0 servers, and fw01 rejects direct logons from it [014, 023, 032, 033]. |
 | **Ops portal** | [`portal/`](portal/README.md): FastAPI + HTMX page showing CRL and certificate expiry and Proxmox health, with read-only credentials only. Tested in CI and running on mon01 [016, 025]. |
 
 ## Hardware
@@ -53,7 +53,7 @@ flowchart LR
 | ROOTCA01 | Offline root CA (powered off) | Windows Server 2025 | Servers |
 | RWGCMD01 | Management workstation and automation host (Lenovo ThinkPad, 16 GB, not domain-joined) | Windows 11 Pro | Management, 172.20.10.20 |
 | mon01 | Monitoring: Zabbix 8.0 LTS, Grafana and the ops portal (LXC) | Debian 13, PostgreSQL, Caddy | Management, 172.20.10.31 |
-| MGMT01 | Tier 0 management VM, Proxmox console access only [024] | Windows Server 2025 | Servers, 172.20.20.12 |
+| MGMT01 | Tier 0 management VM, reached only through pve01 [024, 033] | Windows Server 2025 | Servers, 172.20.20.12 |
 | WEB-01 | Web server and SSO *(planned)* | Debian, nginx, Keycloak | DMZ |
 | Wazuh | Security monitoring *(planned)* | Ubuntu 24.04 | Servers |
 | gw01 | Cloud WireGuard gateway and backup target | Debian 12 on Vultr | Cloud, tunnel 172.20.98.2 |
@@ -96,7 +96,7 @@ CLAUDE.md              rules for AI agents working in this repo
 - [x] Monitoring server with SNMP, central syslog and Grafana dashboards [025, 026, 027, 031]
 - [ ] More alerts: DC health, WireGuard handshakes
 - [ ] Security monitoring: Wazuh with a tier-aware containment responder [019]
-- [x] Tier 0 management VM [024]
+- [x] Tier 0 management VM, and direct Tier 0 logons from the workstation blocked [024, 033]
 - [ ] Tier logon restrictions
 - [ ] DMZ web server with Keycloak SSO federated to AD over LDAPS
 - [ ] Off-site WireGuard for admin devices

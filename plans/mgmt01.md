@@ -1,6 +1,6 @@
 # Plan: MGMT01, the Tier 0 management VM
 
-Roadmap item: *Tier logon restrictions and a Tier 0 management VM*. This plan covers the VM only. Logon restrictions (step 3) and moving the Tier 0 SSH key off RWGCMD01 (step 4, see decision 015) are separate plans.
+Roadmap item: *Tier logon restrictions and a Tier 0 management VM*. This plan covers the VM only. Logon restrictions (step 3) and moving the Tier 0 SSH key off RWGCMD01 (step 4, see decision 015; done since, [032, 033]) are separate plans.
 
 ## Target
 
@@ -12,7 +12,7 @@ Roadmap item: *Tier logon restrictions and a Tier 0 management VM*. This plan co
 | Network | 172.20.20.12/24, gateway 172.20.20.1, DNS 172.20.20.10 (DC01) |
 | Domain | `ad.rwglover.com`, computer object in the new `OU=Tier0,OU=Computers,OU=RWG` |
 | Tools | RSAT: AD DS and AD LDS tools, Group Policy Management, DNS, AD CS. OpenSSH client (built in). QEMU guest agent |
-| Access | Proxmox web console only. No RDP |
+| Access | Proxmox web console only. No RDP. Since 2026-12-31 also SSH from pve01 [033] |
 
 ## Phases
 

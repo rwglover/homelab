@@ -61,7 +61,7 @@ Admin accounts follow the Microsoft tier model [007]. Each person gets separate 
 
 | Tier | Account pattern | Scope |
 |---|---|---|
-| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used from MGMT01's console [024]. SSH with a typed password from RWGCMD01 still works [032]; blocking it is pending [024]. |
+| Tier 0 | `t0-<user>` | AD, PKI. Member of Protected Users. Used from MGMT01 only [024, 033]. fw01 rejects SSH, Remote Desktop and WinRM from RWGCMD01 to Tier 0 servers. |
 | Tier 1 | `t1-<user>` | Member servers |
 | Tier 2 | `t2-<user>` | Workstations (local admin on clients) |
 | Standard | `<user>` | Day-to-day work, no admin rights |
@@ -98,9 +98,9 @@ Status: works from inside the home network. Off-site use needs a UDP 51820 forwa
 RWGCMD01 is a ThinkPad that manages the lab and runs automation against it, including an AI assistant that executes commands. It took over the planned AGENT01 jump host's role [023]. Its design limits the damage if it is ever compromised:
 
 - **Not domain-joined**, so it caches no domain passwords.
-- SSH with keys into scoped, per-target accounts on the servers; password SSH disabled where possible; JEA endpoints under evaluation.
+- SSH with keys into scoped, per-target accounts on servers outside Tier 0; password SSH disabled where possible; JEA endpoints under evaluation.
 - Wired only (Wi-Fi off), so the firewall is the single path into the lab. Off-site, it is reached over Tailscale Remote Desktop only [014].
-- Its SSH key is no longer accepted on DC01 or CA01 [032]. Tier 0 passwords are still typed on it for some SSH sessions, and MGMT01's console is opened from it [024], so it is still treated as a Tier 0 device.
+- It can't log on to Tier 0 servers directly: its SSH key is gone from all of them [032, 033], and fw01 rejects SSH, Remote Desktop and WinRM from it [033]. It still manages pve01 and opens MGMT01 through the pve01 web shell, so it is still treated as a Tier 0 device.
 - Everything it runs lives in this repository.
 
 ## Ops portal
@@ -125,7 +125,7 @@ flowchart LR
     dc01 -. "system-state backup" .-> gw
 ```
 
-- **No inbound connection from the internet.** The upstream router can't forward ports, so fw01 opens the tunnel outbound and keeps it alive. gw01 is the only cloud host with a public address, and its own address gets no path into the lab. Only AD replication (DC02 ↔ DC01), backup uploads (DC01, CA01 and RWGCMD01 → gw01) and DC02's syslog to mon01 cross the tunnel.
+- **No inbound connection from the internet.** The upstream router can't forward ports, so fw01 opens the tunnel outbound and keeps it alive. gw01 is the only cloud host with a public address, and its own address gets no path into the lab. Only AD replication (DC02 ↔ DC01), backup uploads (DC01, CA01 and RWGCMD01 → gw01) DC02's syslog to mon01, and SSH from MGMT01 to DC02 and gw01 [033] cross the tunnel.
 - **Two different protections.** DC02 is a live replica in its own AD site, so the domain survives losing DC01. Separate nightly system-state backups, sent by `scripts/Backup-SystemStateOffsite.ps1` to an append-only restic store on gw01 [020], cover the case a replica can't: a bad change that replicates everywhere. restic encrypts on DC01, and the key never goes to gw01.
 - **The same store also takes RWGCMD01 and the GitHub repos.** `scripts/Backup-WorkstationOffsite.ps1` sends them daily with their own login and password, so neither machine can read the other's backups [028]. CA01 sends its database, key and configuration nightly the same way (`scripts/Backup-CAOffsite.ps1`) [029]. Each job reports its result to mon01, where Zabbix alerts on a failure or on silence [030].
 - **DC02 and gw01 are Tier 0.** The cloud account uses MFA, and DC02 is never rolled back from a provider snapshot, which would cause a USN rollback. If it breaks, it is rebuilt and promoted again.
