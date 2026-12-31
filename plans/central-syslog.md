@@ -72,9 +72,9 @@ Add the alias and the two rules in the table above, then Apply Changes.
 
 Done when: on DC01, PowerShell `Test-NetConnection 172.20.10.31 -Port 514` returns `TcpTestSucceeded : True`.
 
-### Phase 4: DC01 (PowerShell on DC01 over SSH, about 15 min)
+### Phase 4: DC01 (PowerShell on DC01 over SSH, from MGMT01 since [033], about 15 min)
 1. Read-only check that the events will exist: `auditpol /get /category:"Logon/Logoff","Account Logon","Account Management","Policy Change"`. Logon, Kerberos Authentication Service, User Account Management and Security Group Management need Failure (and Success for the account ones).
-2. On RWGCMD01 (PowerShell): download `fluent-bit-5.2.2-win64.zip` from the official Fluent Bit Windows download page, and check that `Get-FileHash` matches both that page and the hash pinned in the script. Put the zip, `scripts\Install-SyslogForwarder.ps1`, `fluent-bit.yaml` and `shape.lua` in one local folder named `syslog`, then `scp -r syslog dc01:C:/Tools/` so they land in `C:\Tools\syslog`. The DCs download nothing.
+2. On RWGCMD01 (PowerShell): download `fluent-bit-5.2.2-win64.zip` from the official Fluent Bit Windows download page, and check that `Get-FileHash` matches both that page and the hash pinned in the script. Put the zip, `scripts\Install-SyslogForwarder.ps1`, `fluent-bit.yaml` and `shape.lua` in one local folder named `syslog`, then `scp -r syslog dc01:C:/Tools/` so they land in `C:\Tools\syslog`. (Since 2026-12-31 fw01 rejects that copy from RWGCMD01. The files have to go through MGMT01 [033].) The DCs download nothing.
 3. On DC01, lock the folder so only admins can change the files before install: `icacls C:\Tools\syslog /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F'`
 4. On DC01: `C:\Tools\syslog\Install-SyslogForwarder.ps1` (dry run), then add `-Commit`.
 5. Test events:

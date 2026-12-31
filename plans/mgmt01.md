@@ -1,6 +1,6 @@
 # Plan: MGMT01, the Tier 0 management VM
 
-Roadmap item: *Tier logon restrictions and a Tier 0 management VM*. This plan covers the VM only. Logon restrictions (step 3) and moving the Tier 0 SSH key off RWGCMD01 (step 4, see decision 015) are separate plans.
+Roadmap item: *Tier logon restrictions and a Tier 0 management VM*. This plan covers the VM only. Logon restrictions (step 3) and moving the Tier 0 SSH key off RWGCMD01 (step 4, see decision 015; done since, [032, 033]) are separate plans.
 
 ## Target
 
