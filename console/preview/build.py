@@ -1,6 +1,7 @@
-"""Build a one-file preview of the console with made-up readings.
+"""Build a preview of the console with made-up readings, as a folder.
 
-Run:  python3 console/preview/build.py out.html
+Run:  python3 console/preview/build.py out/   then serve it, for example
+      python3 -m http.server -d out 8099
 The scenarios go through the real state.py, so the preview shows what the Pi would show.
 """
 
@@ -11,6 +12,7 @@ import json
 import math
 import random
 import re
+import shutil
 import sys
 import tomllib
 from datetime import datetime, timedelta
@@ -121,7 +123,11 @@ def main() -> None:
         '<script src="/console.js"></script>',
         f"<script>{feed}</script>\n<script>{(static / 'console.js').read_text()}</script>",
     )
-    Path(sys.argv[1]).write_text(html)
+    out = Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "index.html").write_text(html)
+    shutil.copy(static / "map3d.js", out)
+    shutil.copytree(static / "three", out / "three", dirs_exist_ok=True)
 
 
 if __name__ == "__main__":

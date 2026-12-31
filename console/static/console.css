@@ -60,6 +60,19 @@ g[role=button]:focus-visible .hit { stroke: var(--ink); stroke-width: 3; }
   @keyframes flip { from { transform: rotateX(-90deg); } }
 }
 
+#map3d { position: relative; height: 552px; overflow: hidden; touch-action: none; cursor: grab; }
+#map3d canvas { display: block; width: 1280px; height: 552px; }
+.labels3d { position: absolute; inset: 0; pointer-events: none; }
+.tag { position: absolute; left: 0; top: 0; pointer-events: none; padding: 0; text-align: center; white-space: nowrap; line-height: 1.15; text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg), 0 1px 2px var(--bg); }
+.tag b, .tag span { display: block; }
+.tag.station b { font: 500 20px/1.15 "Plex Sans", sans-serif; }
+.tag span { font-size: 16px; color: var(--muted); }
+.tag.line { display: flex; align-items: baseline; gap: 10px; }
+.tag.line b { font: 600 24px/1.15 "Plex Cond", sans-serif; }
+.tag.unwatched, .tag.closed, .tag.unknown { color: var(--muted); }
+.tag.warn span { color: var(--amber); } .tag.down, .tag.down span { color: var(--red); }
+#flat { position: absolute; right: 16px; bottom: 12px; height: 64px; padding: 0 22px; border-radius: 6px; background: var(--panel); font: 500 21px "Plex Cond", sans-serif; }
+
 #timetable, #problems { height: 552px; padding: 0 32px; overflow-y: auto; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 th { text-align: left; font: 400 18px "Plex Sans", sans-serif; color: var(--muted); height: 46px; }

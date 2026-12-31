@@ -2,7 +2,7 @@
 
 A 9 inch touchscreen in the rack that shows the lab as a live metro map. A Raspberry Pi 5 drives it.
 
-- **Map**: each network is a line and each machine is a station. Trains move with the real traffic on fw01's interfaces. A machine that stops answering turns red and the top bar says so in words. Tap a station for its checks, or a line name for the last hour of traffic.
+- **Map**: each network is a line and each machine is a station. Trains move with the real traffic on fw01's interfaces. A machine that stops answering turns red and the top bar says so in words. It opens in 3D: drag to turn it. **Flat map** switches to the 2D version, and the screen remembers the choice. Tap a station for its checks, or a line name for the last hour of traffic.
 - **Timetable**: when each backup runs next and how the last one went, plus the expiry of the CRLs and web certificates.
 - **Problems**: what Zabbix has open. Tap one to jump to its station.
 
@@ -22,6 +22,8 @@ Status: built and tested with sample data, not installed yet (decision 034). Set
 | Web server on 127.0.0.1 only | Nothing on the network can open the console. |
 | Cage and Chromium, no desktop | Cage shows one program and nothing behind it. A browser policy blocks every other address. |
 
+3D uses [three.js](https://threejs.org) 0.187.0 (MIT), kept unmodified in `static/three/`, so nothing loads from outside. If the browser has no WebGL, or draws under 8 frames a second for 5 seconds, the map goes flat by itself.
+
 Lines, stations and jobs are all in [`network.toml`](network.toml). To add a machine, add a `[[station]]` block with its place on the map and its Zabbix item.
 
 ## Preview and tests
@@ -29,12 +31,14 @@ Lines, stations and jobs are all in [`network.toml`](network.toml). To add a mac
 Bash, from the repo root:
 
 ```bash
-python3 console/preview/build.py preview.html   # open it in any browser, sample data only
+python3 console/preview/build.py /tmp/preview   # sample data only
+python3 -m http.server -d /tmp/preview 8099     # then open http://localhost:8099
 cd console && pip install -r requirements-dev.txt && pytest && ruff check .
 ```
 
 ## Known limits
 
+- How smoothly the Pi 5 draws the 3D map is not measured yet.
 - fw01 counts Management traffic on `re0`, the port all VLANs share, so that line can include VLAN traffic too.
 - MGMT01 and change-dev01 are checked through Proxmox only, and Proxmox calls a paused VM "running".
 - Dimming is done in the picture. The panel's backlight only changes with the buttons on its back.

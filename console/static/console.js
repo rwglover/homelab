@@ -90,6 +90,30 @@
   }
 
   // More traffic means more trains and faster ones, on a log scale: 1 kb/s is one, 100 Mb/s is six.
+  let solid = null, want3d = true, slow = 0;
+  const showing3d = () => view === "map" && want3d && solid;
+  function placeMap() {
+    $("map").toggleAttribute("hidden", view !== "map" || !!showing3d());
+    $("map3d").toggleAttribute("hidden", !showing3d());
+    $("flat").toggleAttribute("hidden", view !== "map");
+    $("flat").textContent = showing3d() ? "Flat map" : "3D map";
+  }
+  async function start3d() {
+    try {
+      const { createMap3d } = await import("./map3d.js");
+      solid = createMap3d($("map3d"), net, show);
+      window.LAB_3D = solid.info; // draw calls and triangles, for checking the load on the Pi
+      if (state) drawState();
+    } catch (err) { console.warn("No 3D here, staying flat", err); want3d = false; }
+    placeMap();
+  }
+  $("flat").addEventListener("click", () => {
+    want3d = !showing3d();
+    slow = 0;
+    try { localStorage.setItem("map", want3d ? "3d" : "flat"); } catch { /* not remembered, no harm */ }
+    if (want3d && !solid) start3d(); else placeMap();
+  });
+
   const trainsFor = (bps) => bps >= 1e3 ? Math.min(6, Math.round(Math.log10(bps) - 2)) : 0;
   function schedule(id, traffic, shut) {
     const t = tracks[id];
@@ -117,8 +141,16 @@
     requestAnimationFrame(run);
     if (now - before < 32) return; // 30 frames a second is plenty and keeps the Pi cool
     const dt = Math.min(0.1, (now - before) / 1000);
+    const late = now - before;
     before = now;
     if (view !== "map") return;
+    if (showing3d()) {
+      solid.frame(dt);
+      // Under 8 frames a second for 5 seconds: this machine can't do 3D, so go flat.
+      slow = late > 125 && late < 2000 ? slow + late : 0;
+      if (slow > 5000) { console.warn("3D is too slow here, going flat"); want3d = false; placeMap(); }
+      return;
+    }
     for (const t of Object.values(tracks)) {
       if (!t.trains.length) continue;
       const length = t.length ??= t.path.getTotalLength();
@@ -142,13 +174,17 @@
       stops[id].g.setAttribute("class", s.state);
       stops[id].g.setAttribute("aria-label", `${stops[id].name}: ${s.note}`);
       stops[id].sub.textContent = SHORT[s.state];
+      solid?.setStation(id, s.state, SHORT[s.state]);
     }
     const isDown = (id) => state.stations[id].state === "down";
     for (const [id, traffic] of Object.entries(state.lines)) {
       const viaInternet = ["internet", "remote", "cloud"].includes(id);
       const shut = isDown("fw01") || (viaInternet && isDown("world"));
-      tracks[id].text.textContent = shut ? "Closed" : traffic.in == null ? "No data" : rate(traffic.in + traffic.out);
+      const text = shut ? "Closed" : traffic.in == null ? "No data" : rate(traffic.in + traffic.out);
+      tracks[id].text.textContent = text;
       schedule(id, traffic, shut);
+      const count = (bps) => shut || calm ? 0 : trainsFor(bps);
+      solid?.setLine(id, { shut, text, in: count(traffic.in), out: count(traffic.out) });
     }
     $("count").hidden = !state.problems.length;
     $("count").textContent = state.problems.length;
@@ -243,7 +279,8 @@
   function go(to) {
     view = to;
     shut();
-    for (const id of ["map", "timetable", "problems"]) $(id).toggleAttribute("hidden", id !== to);
+    placeMap();
+    for (const id of ["timetable", "problems"]) $(id).toggleAttribute("hidden", id !== to);
     for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-pressed", b.dataset.view === to);
     if (to === "timetable") {
       [...$("rows").children].forEach((tr, i) => tr.querySelectorAll(".flip").forEach((c) => {
@@ -292,7 +329,9 @@
     tick(); setInterval(tick, 1000);
     await refresh(); setInterval(refresh, 5000);
     window.LAB_REFRESH = refresh;
-    if (!calm) requestAnimationFrame(run);
+    try { want3d = localStorage.getItem("map") !== "flat"; } catch { /* 3D is the default */ }
+    if (want3d) start3d(); else placeMap();
+    requestAnimationFrame(run);
   }
   start();
 })();

@@ -88,9 +88,10 @@ sudo systemctl restart console
 
 1. The top bar says "Good service on all lines". If it says "No data from Zabbix", read the reason with `journalctl -u console -n 20` (bash on console01).
 2. Tap DC01. Its sheet opens and shows the check from mon01.
-3. Tap the WAN line name and compare it with the WAN panel in Grafana.
-4. Unplug the Pi and plug it in again. The map comes back without a keyboard.
-5. From the Pi (bash), `nc -zvw3 172.20.20.10 389` must fail. DC01 answers mon01 on that port, so a refusal comes from fw01, and the last reject rule's counter goes up. Try `172.20.20.12 22` and `172.31.20.4 22` too.
-6. Automatic updates: `apt-cache policy chromium` shows the archive it came from (`o=`), and `sudo unattended-upgrade --dry-run --debug` must list that same origin as allowed. If not, correct `/etc/apt/apt.conf.d/52console-upgrades`.
+3. Watch the 3D map for a minute and drag it. If it stutters, tap **Flat map**.
+4. Tap the WAN line name and compare it with the WAN panel in Grafana.
+5. Unplug the Pi and plug it in again. The map comes back without a keyboard.
+6. From the Pi (bash), `nc -zvw3 172.20.20.10 389` must fail. DC01 answers mon01 on that port, so a refusal comes from fw01, and the last reject rule's counter goes up. Try `172.20.20.12 22` and `172.31.20.4 22` too.
+7. Automatic updates: `apt-cache policy chromium` shows the archive it came from (`o=`), and `sudo unattended-upgrade --dry-run --debug` must list that same origin as allowed. If not, correct `/etc/apt/apt.conf.d/52console-upgrades`.
 
 To update later, copy the folder and run `install.sh` again. If the Pi is lost or stolen, delete the `console01` token in Zabbix.

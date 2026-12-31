@@ -204,6 +204,7 @@ def test_web_server(running):
         return resp.status, resp.read()
 
     assert get("/")[0] == get("/console.js")[0] == 200
+    assert get("/map3d.js")[0] == get("/three/three.core.js")[0] == 200
     assert json.loads(get("/api/state")[1])["headline"]["state"] == "warn"
     assert get("/api/state", host="evil.example")[0] == 403
     assert get("/../server.py")[0] == get("/network.toml")[0] == 404
