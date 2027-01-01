@@ -9,6 +9,7 @@
 <body>
 <div id="screen">
   <header>
+    <svg id="emblem" viewBox="0 0 88 88" aria-hidden="true"><rect width="88" height="88"/><path d="M62.4 29.8A23 23 0 1 0 62.4 58.2"/><circle cx="44" cy="44" r="13"/></svg>
     <h1 id="headline" aria-live="polite">Starting up</h1>
     <div id="clock"><time id="time"></time><span id="date"></span></div>
   </header>
@@ -23,14 +24,25 @@
       </table>
     </section>
     <section id="problems" hidden></section>
+    <section id="capacity" class="screen" hidden></section>
+    <section id="night" class="screen" hidden></section>
+    <section id="security" class="screen" hidden></section>
+    <section id="rack" class="screen" hidden></section>
+    <section id="drill" class="screen" hidden></section>
     <aside id="sheet" hidden></aside>
   </main>
   <nav>
     <button data-view="map" aria-pressed="true">Map</button>
+    <button data-view="capacity" aria-pressed="false">Capacity</button>
+    <button data-view="night" aria-pressed="false">Night</button>
+    <button data-view="security" aria-pressed="false">Security</button>
+    <button data-view="rack" aria-pressed="false">Rack</button>
     <button data-view="timetable" aria-pressed="false">Timetable</button>
     <button data-view="problems" aria-pressed="false">Problems <b id="count" hidden></b></button>
+    <button data-view="drill" aria-pressed="false">Drill</button>
   </nav>
 </div>
+<script src="/screens.js"></script>
 <script src="/console.js"></script>
 </body>
 </html>

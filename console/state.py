@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+import reports
+
 STALE = 600  # a check older than this no longer proves anything
 VM_STALE = 7200  # Zabbix only repeats an unchanged guest status about once an hour
 HIGH = 4  # Zabbix severity: 4 High, 5 Disaster
@@ -21,6 +23,12 @@ class Readings:
     zabbix_at: float = 0
     probes: dict[str, bool] = field(default_factory=dict)
     expiries: dict[str, datetime | None] = field(default_factory=dict)
+    meters: dict = field(default_factory=dict)
+    counts: dict | None = None
+    log_lines: dict = field(default_factory=dict)  # {host: [(hour, lines), ...]}
+    events: list[dict] | None = None
+    outages: list[dict] = field(default_factory=list)
+    started: float = 0  # when this Pi began watching
     history: dict[str, list[tuple[int, float, float]]] = field(default_factory=dict)
 
 
@@ -109,7 +117,9 @@ def _problem_station(p: dict, net: dict) -> str | None:
     return by_name.get(first) or by_name.get(host) or by_name.get(host.split("-", 1)[0])
 
 
-def _due(kind: str, name: str, place: str, due: datetime | None, state: str, note: str) -> dict:
+def _due(
+    kind: str, name: str, place: str, due: datetime | None, state: str, note: str, last=None
+) -> dict:
     return {
         "kind": kind,
         "name": name,
@@ -117,6 +127,7 @@ def _due(kind: str, name: str, place: str, due: datetime | None, state: str, not
         "due": due.timestamp() if due else None,
         "state": state,
         "note": note,
+        "last": last,
     }
 
 
@@ -147,7 +158,8 @@ def _timetable(net: dict, r: Readings, now: datetime) -> list[dict]:
             else:
                 state, note = "crit", f"Last run failed, {stamp}"
         due = next_run(b["at"], now)
-        rows.append(_due("backup", "Backup", names[b["station"]], due, state, note))
+        seen = last[1] if last and last[1] else None
+        rows.append(_due("backup", "Backup", names[b["station"]], due, state, note, seen))
     for kind, place in (("crl", "CA01"), ("cert", "")):
         for c in net.get(kind, []):
             where = place or names[c["station"]]
@@ -217,6 +229,11 @@ def _in_night(net: dict, now: datetime) -> bool:
     return start <= clock < end if start <= end else clock >= start or clock < end
 
 
+def _night(net: dict, r: Readings, live: bool, board: list, now: datetime) -> dict:
+    events = r.events if live else None
+    return reports.night(net, events, r.problems, r.outages, board, now, r.started)
+
+
 def build(net: dict, r: Readings, now: datetime) -> dict:
     ts = now.timestamp()
     stations = {s["id"]: _station(s, r, ts) for s in net["station"]}
@@ -267,6 +284,9 @@ def build(net: dict, r: Readings, now: datetime) -> dict:
         "lines": lines,
         "problems": problems,
         "timetable": board,
+        "capacity": reports.capacity(net, r.meters, ts),
+        "report": _night(net, r, live, board, now),
+        "security": reports.security(net, r.counts if live else None, r.log_lines, ts),
         "zabbix": {"ok": live, "at": r.zabbix_at or None},
         "night": _in_night(net, now)
         and headline["state"] != "down"

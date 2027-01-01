@@ -190,6 +190,7 @@
     $("count").textContent = state.problems.length;
     drawTimetable();
     drawProblems();
+    drawScreen();
     drawSheet();
     dim();
   }
@@ -234,6 +235,15 @@
     }));
   }
 
+  const station = (id) => show("station", id);
+  function drawScreen() {
+    if (!state) return;
+    if (view === "capacity") LabScreens.capacity($("capacity"), state);
+    if (view === "night") LabScreens.night($("night"), state);
+    if (view === "security") LabScreens.security($("security"), state);
+    if (view === "rack") LabScreens.rack($("rack"), state, net, station);
+  }
+
   // ---- Side sheet: details for one station or one line ----
   function show(kind, id) { open = { kind, id }; drawSheet(); }
   function shut() { open = null; $("sheet").hidden = true; }
@@ -257,7 +267,7 @@
     let atX, body;
     if (open.kind === "station") {
       const s = net.station.find((x) => x.id === open.id), now = state.stations[open.id];
-      atX = s.at[0];
+      atX = view === "rack" ? 0 : s.at[0];
       const rows = now.checks.map((c) => [`${c.name}, from ${c.by}`, c.ok == null ? "No reading" : c.ok ? "Yes" : "No", c.ok === false && now.state === "down"]);
       if (s.address) rows.unshift(["Address", s.address]);
       body = [el("h2", {}, s.name), el("p", { class: "role" }, s.role), el("p", { class: `verdict ${now.state}` }, now.note), facts([...rows, ...now.facts])];
@@ -280,8 +290,10 @@
     view = to;
     shut();
     placeMap();
-    for (const id of ["timetable", "problems"]) $(id).toggleAttribute("hidden", id !== to);
+    for (const id of ["timetable", "problems", "capacity", "night", "security", "rack", "drill"]) $(id).toggleAttribute("hidden", id !== to);
     for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-pressed", b.dataset.view === to);
+    drawScreen();
+    if (to === "drill") LabScreens.drill($("drill"), read);
     if (to === "timetable") {
       [...$("rows").children].forEach((tr, i) => tr.querySelectorAll(".flip").forEach((c) => {
         c.style.animationDelay = `${i * 45}ms`;
@@ -295,7 +307,7 @@
     const now = new Date();
     $("time").textContent = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     $("date").textContent = now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-    if (view !== "map" || open) if (Date.now() - touchedAt > 120000) go("map"); // back to the map by itself
+    if (view !== "map" || open) if (Date.now() - touchedAt > (view === "drill" ? 300000 : 120000)) go("map"); // back to the map by itself
     if (lastGood && Date.now() - lastGood > 60000) {
       $("headline").textContent = "This screen has lost its own data feed";
       document.querySelector("header").className = "down";

@@ -564,13 +564,14 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 **Context:** The new rack gets a 9 inch, 1280x720 touchscreen and a Raspberry Pi 5. Zabbix and Grafana already show everything in detail [025, 031], but both run on mon01, a container on pve01. When pve01 is down, nothing is left to say so. Grafana's panels are also drawn for a desktop, not for a small screen across a room.
 
 **Decision:**
-- A small app of our own in `console/`: the lab as a metro map, with a timetable for backups and expiry dates and a list of open problems. The map comes in 3D (three.js, kept in the repo) and flat. It runs on the Pi and is shown by Cage and Chromium with no desktop.
+- A small app of our own in `console/`: the lab as a metro map, with a timetable for backups and expiry dates and a list of open problems. Further screens: capacity, a night report, security counts, the rack and subnetting drills. The map comes in 3D (three.js, kept in the repo) and flat. It runs on the Pi and is shown by Cage and Chromium with no desktop.
 - The Pi (`console01`, 172.20.10.32) sits on the Management LAN. It reads Zabbix over HTTPS and also makes its own TCP checks, so it still works when mon01 or pve01 doesn't.
-- It gets its own Zabbix user and token, limited to `item.get`, `history.get` and `trigger.get`.
+- It gets its own Zabbix user and token, limited to `item.get`, `history.get`, `trend.get`, `event.get` and `trigger.get`.
+- Security counts come from a Zabbix template that counts lines in the logs mon01 already collects [027]. The Pi never reads the logs, so names and addresses in them stay on mon01.
 - fw01 lets it reach fw01 (DNS, 443), CA01 on TCP 80 and the internet, and rejects every other private address, including all other Tier 0 access [033]. If fw01's anti-lockout rule is on, it also passes fw01's own admin ports on the LAN address.
 - The app listens on 127.0.0.1 only. Nothing on the console can change the lab.
 - Steps: [runbooks/rack-console.md](runbooks/rack-console.md).
 
 **Why:** A separate machine is the only screen that can report a dead hypervisor. The token sits on a device anyone near the rack can touch, so it can only read monitoring data and can be deleted without breaking Grafana. Trade-offs: one more device to patch, and on the Management LAN it shares a segment with pve01 and mon01 that fw01 can't filter. A separate VLAN would fix that and can come with the fw01 rule review.
 
-**Verified:** With sample data only: unit tests, and the page at 1280x720 in Chromium on Linux. Not verified: the real Pi, screen and touch, the kiosk service, the firewall rules and live Zabbix data.
+**Verified:** With sample data only: unit tests, and the page at 1280x720 in Chromium on Linux. Not verified: the real Pi, screen and touch, the kiosk service, the firewall rules, the log counters and live Zabbix data.

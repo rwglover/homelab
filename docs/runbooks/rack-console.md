@@ -11,7 +11,7 @@ A Raspberry Pi 5 and a 9 inch touchscreen in the rack. Decision [034](../decisio
 | 1 | Connect the hardware | The rack | 15 min |
 | 2 | Write the SD card | RWGCMD01 | 10 min |
 | 3 | Address and firewall rules | fw01 web UI | 15 min |
-| 4 | Zabbix user and token | Zabbix web UI | 10 min |
+| 4 | Zabbix user, token and counters | Zabbix web UI | 15 min |
 | 5 | Install | PowerShell on RWGCMD01, bash on console01 | 15 min |
 | 6 | Test | The screen | 10 min |
 
@@ -54,14 +54,16 @@ All four are IPv4. If the LAN has an IPv6 pass rule, add an IPv6 reject for the 
 
 pve01 and mon01 are on the same network as the Pi, so fw01 doesn't see or filter that traffic.
 
-## Part 4: Zabbix user and token
+## Part 4: Zabbix user, token and counters
 
 In the Zabbix web UI, the same way as the Grafana user ([mon01 runbook](mon01-zabbix.md), Part 7), but its own:
 
-- **Role** `Console read-only`, type User. API access on, allow list `item.get`, `history.get`, `trigger.get`. Untick every action.
+- **Role** `Console read-only`, type User. API access on, allow list `item.get`, `history.get`, `trend.get`, `event.get`, `trigger.get`. Untick every action.
 - **Group** `Console readers`, frontend access Disabled, Read on the same host groups as `Grafana readers`.
 - **User** `console`, that group and role, a long random password nobody keeps.
 - **API token** for user `console`, named `console01`, with an expiry date one year out. Keep it in the password manager.
+
+Then the counters for the Security screen. Import [zabbix-security-counts.yaml](../../monitoring/mon01/zabbix-security-counts.yaml) under Data collection > Templates, and link the template `RWG security counts` to the host `mon01`. It only counts lines in the logs mon01 already receives, and raises no alerts.
 
 ## Part 5: Install
 
@@ -93,5 +95,7 @@ sudo systemctl restart console
 5. Unplug the Pi and plug it in again. The map comes back without a keyboard.
 6. From the Pi (bash), `nc -zvw3 172.20.20.10 389` must fail. DC01 answers mon01 on that port, so a refusal comes from fw01, and the last reject rule's counter goes up. Try `172.20.20.12 22` and `172.31.20.4 22` too.
 7. Automatic updates: `apt-cache policy chromium` shows the archive it came from (`o=`), and `sudo unattended-upgrade --dry-run --debug` must list that same origin as allowed. If not, correct `/etc/apt/apt.conf.d/52console-upgrades`.
+8. Open **Security** an hour after linking the template. For the first day it says how many hours are missing. "No logs from ..." means that machine has stopped sending its log to mon01. If a row says "Not counted yet", look at that item on host `mon01` under Monitoring > Latest data. On mon01 (bash), `grep -c ',match,block,' /var/log/remote/fw01/$(date +%F).log` must be above zero. If it isn't, the pattern in the template doesn't fit fw01's log lines.
+9. Open **Rack**. Put the real order in `[rack]` in `console/network.toml`, top to bottom, and set `confirmed = true`.
 
 To update later, copy the folder and run `install.sh` again. If the Pi is lost or stolen, delete the `console01` token in Zabbix.

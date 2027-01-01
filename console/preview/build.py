@@ -21,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import drill  # noqa: E402
 from state import STORAGE, Readings, build, interface_items, vm_item  # noqa: E402
 
 RATES = {  # typical bits per second: towards fw01, away from it
@@ -56,6 +57,34 @@ def readings(net: dict, now: datetime) -> Readings:
         last = now.replace(hour=hour, minute=minute, second=40)
         last -= timedelta(days=1) if last > now else timedelta()
         r.items["mon01", b["item"]] = ("x x RWG-Backup id=1000 job=x", int(last.timestamp()))
+    memory = {"mon01": 2.1, "MGMT01": 1.9, "DC01": 1.8, "CA01": 1.6, "change-dev01": 1.2}
+    r.meters = {"guests": [{"name": n, "bytes": g * 2**30} for n, g in memory.items()]}
+    shapes = {"Processor": (9, 0, 7), "Memory": (41, 0, 2), "VM disks": (17, 0.55, 0.3),
+              "ISOs and backups": (34, 0.02, 0.1), "Monitoring disk": (22, 1.05, 0.4)}  # fmt: skip
+    hour = ts // 3600 * 3600
+    for m in net["capacity"]:
+        base, per_day, wobble = shapes[m["name"]]
+        hours = range(9 * 24, 0, -1)  # mon01 has been collecting since 22 December
+        series = [
+            (
+                hour - h * 3600,
+                base + per_day * (9 - h / 24) + wobble * (math.sin(h / 4) + rng.random()),
+            )
+            for h in hours
+        ]
+        r.meters[m["name"]] = {"now": (series[-1][1], ts - 60), "series": series}
+    r.counts = {}
+    for c, rate in zip(net["security"], (140, 0.15, 0, 0), strict=True):
+        r.counts[c["name"]] = [
+            (
+                hour - h * 3600,
+                round(rate * (0.6 + 0.8 * rng.random())) if rate > 1 else int(rng.random() < rate),
+            )
+            for h in range(8 * 24, 0, -1)
+        ]
+    lines = [(hour - h * 3600, 900) for h in range(24, 0, -1)]
+    r.log_lines = dict.fromkeys(("fw01", "DC01", "DC02"), lines)
+    r.events = []
     r.expiries = {
         "Root CA revocation list": datetime.fromisoformat("2027-06-01T15:12:00+00:00"),
         "Issuing CA revocation list, weekly": now + timedelta(days=5, hours=3),
@@ -77,26 +106,53 @@ def scenarios(net: dict, now: datetime) -> dict[str, dict]:
     r.items["CA01", "HTTP Port 80"] = ("0", ts - 20)
     r.probes["ca01"] = False
     r.problems = [{"host": "CA01", "text": "CA01 HTTP 80 down", "severity": 4, "since": ts - 140}]
+    r.events = [
+        {"host": "CA01", "text": "CA01 HTTP 80 down", "severity": 4, "from": ts - 140, "to": None}
+    ]
     out["CA01 stops"] = build(net, r, now)
 
     r = readings(net, now)
-    r.items["mon01", "DC01 backup status"] = ("x RWG-Backup id=1002 job=x", ts - 9000)
+    failed_at = r.items["mon01", "DC01 backup status"][1]
+    r.items["mon01", "DC01 backup status"] = ("x RWG-Backup id=1002 job=x", failed_at)
     failed = "DC01 backup failed or had warnings"
-    r.problems = [{"host": "mon01", "text": failed, "severity": 4, "since": ts - 9000}]
+    r.problems = [{"host": "mon01", "text": failed, "severity": 4, "since": failed_at}]
+    r.events = [{"host": "DC01", "text": failed, "severity": 4, "from": failed_at, "to": None}]
     out["Backup fails"] = build(net, r, now)
 
     r = readings(net, now)
     r.zabbix_error = "timed out"
     r.probes.update(pve01=False, mon01=False, ca01=False)
+    r.outages = [{"station": s, "from": ts - 200, "to": None} for s in ("pve01", "mon01", "ca01")]
     out["pve01 dies"] = build(net, r, now)
 
-    out["Night"] = build(asleep, readings(net, now), now)
+    r = readings(net, now)
+    r.events = [
+        {"host": h, "text": t, "severity": s, "from": failed_at + a * 60, "to": failed_at + b * 60}
+        for h, t, s, a, b in (
+            ("fw01", "WAN packet loss is high", 3, -260, -215),
+            ("DC01", "DC01 LDAP 389 down", 4, -95, -81),
+            ("CA01", "CA01 HTTP 80 down", 4, -94, -79),
+        )
+    ]
+    hour = ts // 3600 * 3600
+    lockouts = r.counts["Account lockouts"]
+    r.counts["Account lockouts"] = [(t, 2 if t == hour - 7200 else n) for t, n in lockouts]
+    signins = r.counts["Failed domain sign-ins"]
+    r.counts["Failed domain sign-ins"] = [(t, 31 if t == hour - 7200 else n) for t, n in signins]
+    out["Rough night"] = build(net, r, now)
+
+    out["Dimmed"] = build(asleep, readings(net, now), now)
     return out
 
 
 def main() -> None:
     net = tomllib.loads((ROOT / "network.toml").read_text())
-    data = {"map": net, "scenarios": scenarios(net, datetime.now().astimezone())}
+    rng = random.Random(3)  # noqa: S311
+    data = {
+        "drill": [drill.question(rng) for _ in range(60)],
+        "map": net,
+        "scenarios": scenarios(net, datetime.now().astimezone()),
+    }
     static = ROOT / "static"
 
     def font(match: re.Match) -> str:
@@ -119,9 +175,11 @@ def main() -> None:
     )
     feed = f"const DATA = {json.dumps(data).replace('<', chr(92) + 'u003c')};\n"
     feed += (here / "preview.js").read_text()
+    html = html.replace('<script src="/screens.js"></script>\n', "")
     html = html.replace(
         '<script src="/console.js"></script>',
-        f"<script>{feed}</script>\n<script>{(static / 'console.js').read_text()}</script>",
+        f"<script>{feed}</script>\n<script>{(static / 'screens.js').read_text()}</script>\n"
+        f"<script>{(static / 'console.js').read_text()}</script>",
     )
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)

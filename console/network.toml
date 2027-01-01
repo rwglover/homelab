@@ -6,6 +6,125 @@
 start = "22:30"
 end = "06:30"
 
+[report]                # the hours the night report covers
+start = "22:00"
+end = "07:00"
+
+# ---- Capacity. "key" is the start of the Zabbix item key, "item" its exact name. ----
+
+[[capacity]]
+name = "Processor"
+place = "pve01"
+kind = "load"
+key = "proxmox_ve.node.cpu["
+
+[[capacity]]
+name = "Memory"
+place = "pve01"
+kind = "load"
+key = "proxmox_ve.node.mem.utilization["
+
+[[capacity]]
+name = "VM disks"
+place = "pve01"
+kind = "disk"
+item = "Node [pve01]: Storage [local-lvm]: Utilization"
+
+[[capacity]]
+name = "ISOs and backups"
+place = "pve01"
+kind = "disk"
+item = "Node [pve01]: Storage [local]: Utilization"
+
+[[capacity]]
+name = "Monitoring disk"
+place = "mon01"
+kind = "disk"
+item = "FS [/]: Space: Used, in %"
+
+# ---- Security counters, from monitoring/mon01/zabbix-security-counts.yaml ----
+# any = true: even one is worth a look
+
+# logs: hours without a single log line before a count stops being trusted.
+
+[[security]]
+name = "Blocked by the firewall"
+about = "Connections fw01 refused. Most are noise from the upstream network."
+items = ["fw01 blocked connections"]
+logs = { fw01 = 3 }
+
+[[security]]
+name = "Failed domain sign-ins"
+about = "Wrong passwords seen by DC01 and DC02"
+items = ["DC01 failed sign-ins", "DC02 failed sign-ins"]
+logs = { DC01 = 24, DC02 = 24 }
+
+[[security]]
+name = "Account lockouts"
+about = "Accounts locked after too many tries"
+items = ["DC01 account lockouts", "DC02 account lockouts"]
+logs = { DC01 = 24, DC02 = 24 }
+any = true
+
+[[security]]
+name = "Failed fw01 sign-ins"
+about = "Wrong passwords on the firewall's web page"
+items = ["fw01 failed web sign-ins"]
+logs = { fw01 = 3 }
+any = true
+
+# ---- Rack view: top slot is 12. ----
+# The order is a guess until the real one is filled in. Then set confirmed = true.
+
+[rack]
+slots = 12
+confirmed = false
+
+[[rack.unit]]
+top = 12
+height = 1
+name = "Blank panel"
+look = "blank"
+
+[[rack.unit]]
+top = 11
+height = 3
+name = "This screen"
+look = "screen"
+
+[[rack.unit]]
+top = 8
+height = 1
+name = "Patch panel"
+look = "patch"
+
+[[rack.unit]]
+top = 7
+height = 1
+name = "sw01"
+station = "sw01"
+look = "switch"
+
+[[rack.unit]]
+top = 6
+height = 1
+name = "fw01"
+station = "fw01"
+look = "box"
+
+[[rack.unit]]
+top = 5
+height = 2
+name = "pve01"
+station = "pve01"
+look = "box"
+
+[[rack.unit]]
+top = 3
+height = 3
+name = "Empty shelf"
+look = "empty"
+
 # ---- Lines. "interface" is the fw01 interface in Zabbix (PFSense by SNMP). ----
 # Points run from fw01 outwards. Traffic fw01 receives moves towards fw01.
 

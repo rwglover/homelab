@@ -22,7 +22,7 @@ APT
 install -d -m 755 /opt/console /etc/console /etc/chromium/policies/managed
 rm -rf /opt/console/static
 cp -r "$src/static" /opt/console/
-install -m 644 "$src"/{server,sources,state}.py "$src/network.toml" /opt/console/
+install -m 644 "$src"/{server,sources,state,reports,drill}.py "$src/network.toml" /opt/console/
 chmod -R u=rwX,go=rX /opt/console
 
 install -m 644 "$src/deploy/console.service" "$src/deploy/kiosk.service" /etc/systemd/system/

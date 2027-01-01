@@ -85,6 +85,70 @@ class Zabbix:
         )
         return (rows[0]["value"], int(rows[0]["clock"])) if rows else ("", 0)
 
+    def find(self, names: list[str], keys: list[str]) -> list[dict]:
+        """Items by exact name, and by the start of their key."""
+        ask = {
+            "output": ["itemid", "name", "key_", "lastvalue", "lastclock"],
+            "selectHosts": ["host", "name"],
+            "monitored": True,
+        }
+        found = self.call("item.get", {**ask, "filter": {"name": names}}) if names else []
+        if keys:
+            by_key = {"search": {"key_": keys}, "startSearch": True, "searchByAny": True}
+            found += self.call("item.get", {**ask, **by_key})
+        return found
+
+    def hourly(self, itemids: list[str], since: int) -> dict[str, list[tuple[int, float, int]]]:
+        """{itemid: [(hour, average, number of values), ...]}, oldest first."""
+        out: dict[str, list] = {i: [] for i in itemids}
+        if itemids:
+            rows = self.call(
+                "trend.get",
+                {
+                    "output": ["itemid", "clock", "num", "value_avg"],
+                    "itemids": itemids,
+                    "time_from": since,
+                },
+            )
+            for row in rows:
+                out[row["itemid"]].append(
+                    (int(row["clock"]), float(row["value_avg"]), int(row["num"]))
+                )
+        return {i: sorted(rows) for i, rows in out.items()}
+
+    def events(self, since: int) -> list[dict]:
+        """Problems that started since then, with the time each one cleared."""
+        rows = self.call(
+            "event.get",
+            {
+                "output": ["eventid", "name", "severity", "clock", "r_eventid"],
+                "selectHosts": ["name"],
+                "source": 0,
+                "object": 0,
+                "value": 1,
+                "severities": [2, 3, 4, 5],
+                "time_from": since,
+                "sortfield": "clock",
+                "sortorder": "DESC",
+                "limit": 500,
+            },
+        )
+        cleared = [row["r_eventid"] for row in rows if row["r_eventid"] != "0"]
+        ends = {}
+        if cleared:
+            ask = {"output": ["eventid", "clock"], "eventids": cleared}
+            ends = {e["eventid"]: int(e["clock"]) for e in self.call("event.get", ask)}
+        return [
+            {
+                "host": row["hosts"][0]["name"] if row["hosts"] else "",
+                "text": row["name"],
+                "severity": int(row["severity"]),
+                "from": int(row["clock"]),
+                "to": ends.get(row["r_eventid"]),
+            }
+            for row in rows
+        ]
+
     def problems(self) -> list[dict]:
         rows = self.call(
             "trigger.get",

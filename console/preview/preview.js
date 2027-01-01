@@ -2,6 +2,7 @@
 let current = "Normal day";
 window.LAB_FEED = async (what) => {
   if (what === "map") return DATA.map;
+  if (what === "drill") return DATA.drill[Math.floor(Math.random() * DATA.drill.length)];
   const s = structuredClone(DATA.scenarios[current]);
   const shift = Date.now() / 1000 - s.now;
   s.now += shift;
