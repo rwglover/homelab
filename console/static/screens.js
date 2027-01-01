@@ -146,7 +146,7 @@ window.LabScreens = (() => {
         const b = el("button", {}, el("i", { class: `dot ${s.stations[g.id].state}` }), el("span", {}, g.name));
         b.addEventListener("click", () => open(g.id));
         return b;
-      }), net.rack.confirmed ? null : el("p", { class: "quiet" }, "The order in the rack is a guess for now.")));
+      }), net.rack.confirmed ? null : el("p", { class: "quiet" }, "The rack isn't built yet, so this is a plan.")));
   }
 
   // ---- Network+ drill ----

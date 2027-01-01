@@ -43,7 +43,7 @@ cd console && pip install -r requirements-dev.txt && pytest && ruff check .
 
 ## Known limits
 
-- The order of the rack is a guess until `confirmed = true` is set under `[rack]` in `network.toml`.
+- The rack is not built yet. Its order on the screen is a placeholder until `confirmed = true` is set under `[rack]` in `network.toml`.
 - Security stays empty until the Zabbix template from the runbook is imported. Most blocked connections are noise from the upstream network, so read that number against a usual day.
 - The Pi keeps its own list of outages in memory. After a restart, Night says from when it was watching.
 - How smoothly the Pi 5 draws the 3D map is not measured yet.

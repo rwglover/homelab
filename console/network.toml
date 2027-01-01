@@ -74,7 +74,8 @@ logs = { fw01 = 3 }
 any = true
 
 # ---- Rack view: top slot is 12. ----
-# The order is a guess until the real one is filled in. Then set confirmed = true.
+# The rack is not built yet. The screen goes at the top, the rest is a placeholder.
+# Fill in the real order once it is built, then set confirmed = true.
 
 [rack]
 slots = 12
@@ -82,15 +83,15 @@ confirmed = false
 
 [[rack.unit]]
 top = 12
-height = 1
-name = "Blank panel"
-look = "blank"
-
-[[rack.unit]]
-top = 11
 height = 3
 name = "This screen"
 look = "screen"
+
+[[rack.unit]]
+top = 9
+height = 1
+name = "Blank panel"
+look = "blank"
 
 [[rack.unit]]
 top = 8
