@@ -1,0 +1,5 @@
+# /etc/pam.d/kiosk on console01: opens a login session for kiosk.service (no password login)
+auth      required  pam_deny.so
+account   required  pam_unix.so
+session   required  pam_unix.so
+session   required  pam_systemd.so

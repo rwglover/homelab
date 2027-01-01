@@ -1,0 +1,4 @@
+# Tests and lint only. The Pi installs nothing from PyPI: it uses python3-cryptography from apt.
+pytest==9.2.0
+ruff==0.17.7
+cryptography==51.0.1

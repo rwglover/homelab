@@ -1,0 +1,98 @@
+# Zabbix template: counts for the rack console's Security screen. Decision 034.
+# Import (Data collection > Templates > Import), then link it to the host mon01.
+# Zabbix agent 2 on mon01 counts matching lines in the files that rsyslog writes.
+# FLOAT on purpose: Zabbix rounds hourly averages of whole-number items down, which loses low counts.
+# No triggers: the alerts are the log items from decision 027.
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 023c3fd057224e189bc52c6eb4851681
+      name: Templates/RWG
+  templates:
+    - uuid: 699bd956b788418b85af66d71413afff
+      template: 'RWG security counts'
+      name: 'RWG security counts'
+      groups:
+        - name: Templates/RWG
+      items:
+        - uuid: bef4d42856e14e12a58679efb31d8b49
+          name: 'fw01 blocked connections'
+          type: ZABBIX_ACTIVE
+          key: 'logrt.count["/var/log/remote/fw01/^[0-9-]+\.log$",",match,block,",,,skip]'
+          delay: 1m
+          value_type: FLOAT
+          history: 7d
+          trends: 90d
+          description: 'Lines where pfSense refused a connection (filterlog).'
+        - uuid: 8bcd280c494b401a89acf3d85731b3bb
+          name: 'fw01 failed web sign-ins'
+          type: ZABBIX_ACTIVE
+          key: 'logrt.count["/var/log/remote/fw01/^[0-9-]+\.log$","webConfigurator authentication error",,,skip]'
+          delay: 1m
+          value_type: FLOAT
+          history: 7d
+          trends: 90d
+          description: 'Wrong passwords on the fw01 web page.'
+        - uuid: a78aa5dcdcc6404ba808eb3eec1a883c
+          name: 'DC01 failed sign-ins'
+          type: ZABBIX_ACTIVE
+          key: 'logrt.count["/var/log/remote/dc01/^[0-9-]+\.log$","^\S+ \S+ \S+ EventID=(4625|4771) ",,,skip]'
+          delay: 1m
+          value_type: FLOAT
+          history: 7d
+          trends: 90d
+          description: 'Events 4625 and 4771 on DC01.'
+        - uuid: 9d491dbd17964ff78d4761a79241b0d0
+          name: 'DC01 account lockouts'
+          type: ZABBIX_ACTIVE
+          key: 'logrt.count["/var/log/remote/dc01/^[0-9-]+\.log$","^\S+ \S+ \S+ EventID=4740 ",,,skip]'
+          delay: 1m
+          value_type: FLOAT
+          history: 7d
+          trends: 90d
+          description: 'Event 4740 on DC01.'
+        - uuid: fd14f748822646bfa48c55fab1ec4b38
+          name: 'DC02 failed sign-ins'
+          type: ZABBIX_ACTIVE
+          key: 'logrt.count["/var/log/remote/dc02/^[0-9-]+\.log$","^\S+ \S+ \S+ EventID=(4625|4771) ",,,skip]'
+          delay: 1m
+          value_type: FLOAT
+          history: 7d
+          trends: 90d
+          description: 'Events 4625 and 4771 on DC02.'
+        - uuid: 1360bb861faa4486a31953faf2bcda54
+          name: 'DC02 account lockouts'
+          type: ZABBIX_ACTIVE
+          key: 'logrt.count["/var/log/remote/dc02/^[0-9-]+\.log$","^\S+ \S+ \S+ EventID=4740 ",,,skip]'
+          delay: 1m
+          value_type: FLOAT
+          history: 7d
+          trends: 90d
+          description: 'Event 4740 on DC02.'
+        - uuid: 7e8fe9617a614548b70926818205226e
+          name: 'fw01 log lines'
+          type: ZABBIX_ACTIVE
+          key: 'logrt.count["/var/log/remote/fw01/^[0-9-]+\.log$",".",,,skip]'
+          delay: 1m
+          value_type: FLOAT
+          history: 7d
+          trends: 90d
+          description: 'Every line from fw01. Zero means the log stopped, so the other counts prove nothing.'
+        - uuid: efb65f9577d34b4dac6bdeb88e58e004
+          name: 'DC01 log lines'
+          type: ZABBIX_ACTIVE
+          key: 'logrt.count["/var/log/remote/dc01/^[0-9-]+\.log$",".",,,skip]'
+          delay: 1m
+          value_type: FLOAT
+          history: 7d
+          trends: 90d
+          description: 'Every line from DC01. Zero means the log stopped, so the other counts prove nothing.'
+        - uuid: 7d096d760b5c4d11a0fdae7618cf2cc4
+          name: 'DC02 log lines'
+          type: ZABBIX_ACTIVE
+          key: 'logrt.count["/var/log/remote/dc02/^[0-9-]+\.log$",".",,,skip]'
+          delay: 1m
+          value_type: FLOAT
+          history: 7d
+          trends: 90d
+          description: 'Every line from DC02. Zero means the log stopped, so the other counts prove nothing.'

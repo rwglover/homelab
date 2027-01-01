@@ -9,6 +9,7 @@ Documentation, scripts and small tools for a home lab that runs a small enterpri
 - `docs/` architecture, network diagram and numbered decisions. `docs/decisions.md` is the record of why things are the way they are.
 - `scripts/` PowerShell for building the Windows side.
 - `portal/` the lab ops portal (FastAPI + HTMX). See `portal/README.md`.
+- `console/` the rack touchscreen console for a Raspberry Pi 5 (console01, 172.20.10.32, planned, decision 034). See `console/README.md`.
 
 ## The lab, as it actually is
 

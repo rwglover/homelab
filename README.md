@@ -32,6 +32,7 @@ flowchart LR
 | **Endpoint** | The first domain-joined Windows 11 client left the domain to become the management workstation [014], so a domain test client VM will confirm workstation autoenrollment. |
 | **Management workstation** | RWGCMD01, a standalone ThinkPad on the Management LAN: wired only, trusts the lab PKI by importing the CA chain, key-based SSH, no domain passwords cached. Its SSH key is gone from the Tier 0 servers, and fw01 rejects direct logons from it [014, 023, 032, 033]. |
 | **Ops portal** | [`portal/`](portal/README.md): FastAPI + HTMX page showing CRL and certificate expiry and Proxmox health, with read-only credentials only. Tested in CI and running on mon01 [016, 025]. |
+| **Rack console** | [`console/`](console/README.md): a Raspberry Pi touchscreen that draws the lab as a live metro map, with read-only access. Built and tested with sample data, not installed yet [034]. |
 
 ## Hardware
 
@@ -71,6 +72,7 @@ plans/                 build plans for larger pieces of work
 monitoring/            Zabbix template, Grafana dashboards, Caddy and syslog config
 scripts/               PowerShell used to build and run the lab
 cloud/gw01/            Vultr gateway config: WireGuard, nftables, append-only restic server
+console/               rack touchscreen console (Python, no framework), tests and Pi setup files
 portal/                lab ops portal (FastAPI + HTMX), tests and deploy files
 CLAUDE.md              rules for AI agents working in this repo
 .claude/agents/        read-only security and quality reviewer

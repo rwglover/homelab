@@ -1,0 +1,30 @@
+# /etc/systemd/system/console.service on console01
+[Unit]
+Description=Rack console, data side
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# A throwaway user. systemd reads the token file as root, so no login on the Pi can.
+DynamicUser=yes
+EnvironmentFile=-/etc/console/console.env
+WorkingDirectory=/opt/console
+ExecStart=/usr/bin/python3 -B /opt/console/server.py
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

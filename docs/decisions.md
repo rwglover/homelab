@@ -556,3 +556,22 @@ Headings end in *(planned)* until what they describe is running, and in *(tempor
 **Why:** RWGCMD01 is reachable from off-site and runs automation [014, 023], so it should hold no direct logon path to Tier 0. pve01 already controls MGMT01 as its hypervisor, so letting it in over SSH adds little. Trade-off: RWGCMD01 still manages pve01, because MGMT01 is a VM there and can't be the only way in. That leaves a path through the hypervisor, and Tier 0 passwords are still typed on RWGCMD01's keyboard, so it stays treated as Tier 0 [023]. Hardening pve01 is separate work. The fw01 block covers RWGCMD01, the usual admin machine; the WireGuard and temporary Wi-Fi rules [006, 012] are part of the coming fw01 rule review.
 
 **Verified:** 2026-12-31: Remote Desktop is off on MGMT01 and a Windows Update search succeeds. With the new key, `ssh ... hostname` from MGMT01 answers on DC01, CA01, DC02 and gw01. DC02 lists only MGMT01's key, which closes the check left open in [032]. From RWGCMD01, TCP 22 fails to DC01, CA01, DC02 and gw01, while gw01 TCP 8000, CA01 TCP 80 and pve01 TCP 8006 still connect. Remote Desktop and WinRM are covered by the same rule but weren't tested one by one, and neither was RWGCMD01 to MGMT01. Pending: a standard way to get scripts from the repo to MGMT01, now that RWGCMD01 can't copy files to Tier 0 servers over SSH, and tier logon restrictions, tested on a domain client VM first.
+
+## 034 – Rack console on its own Raspberry Pi
+
+**Date:** 2026-12-31
+
+**Context:** The new rack gets a 9 inch, 1280x720 touchscreen and a Raspberry Pi 5. Zabbix and Grafana already show everything in detail [025, 031], but both run on mon01, a container on pve01. When pve01 is down, nothing is left to say so. Grafana's panels are also drawn for a desktop, not for a small screen across a room.
+
+**Decision:**
+- A small app of our own in `console/`: the lab as a metro map, with a timetable for backups and expiry dates and a list of open problems. Further screens: capacity, a night report, security counts, the rack and subnetting drills. The map comes in 3D (three.js, kept in the repo) and flat. It runs on the Pi and is shown by Cage and Chromium with no desktop.
+- The Pi (`console01`, 172.20.10.32) sits on the Management LAN. It reads Zabbix over HTTPS and also makes its own TCP checks, so it still works when mon01 or pve01 doesn't.
+- It gets its own Zabbix user and token, limited to `item.get`, `history.get`, `trend.get`, `event.get` and `trigger.get`.
+- Security counts come from a Zabbix template that counts lines in the logs mon01 already collects [027]. The Pi never reads the logs, so names and addresses in them stay on mon01.
+- fw01 lets it reach fw01 (DNS, 443), CA01 on TCP 80 and the internet, and rejects every other private address, including all other Tier 0 access [033]. If fw01's anti-lockout rule is on, it also passes fw01's own admin ports on the LAN address.
+- The app listens on 127.0.0.1 only. Nothing on the console can change the lab.
+- Steps: [runbooks/rack-console.md](runbooks/rack-console.md).
+
+**Why:** A separate machine is the only screen that can report a dead hypervisor. The token sits on a device anyone near the rack can touch, so it can only read monitoring data and can be deleted without breaking Grafana. Trade-offs: one more device to patch, and on the Management LAN it shares a segment with pve01 and mon01 that fw01 can't filter. A separate VLAN would fix that and can come with the fw01 rule review.
+
+**Verified:** With sample data only: unit tests, and the page at 1280x720 in Chromium on Linux. Not verified: the real Pi, screen and touch, the kiosk service, the firewall rules, the log counters and live Zabbix data.

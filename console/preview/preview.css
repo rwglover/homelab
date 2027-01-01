@@ -1,0 +1,7 @@
+/* Preview only: the row of made-up situations under the screen. */
+body { overflow: hidden auto; }
+#screen { transform-origin: 0 0; }
+#try { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px; }
+#try button { min-height: 48px; padding: 0 18px; border: 1px solid var(--edge); border-radius: 6px; }
+#try button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+#try p { flex-basis: 100%; color: var(--muted); }
